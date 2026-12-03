@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Embroidery Maker for bernette Chicago 7</title>
+</head>
+<body>
+  <nav id="menubar"></nav>
+  <header id="toolbar">
+    <div class="group">
+      <button id="btn-open" title="Open an SVG drawing (Ctrl+O)">Open SVG…</button>
+      <button id="btn-sample" title="Load the built-in sample">Sample</button>
+      <button id="btn-undo" title="Undo (Ctrl+Z)">↶</button>
+      <button id="btn-redo" title="Redo (Ctrl+Y)">↷</button>
+      <input type="file" id="file" accept=".svg,image/svg+xml" hidden />
+    </div>
+    <div class="group">
+      <label>Size
+        <input id="w" type="number" step="0.1" min="1" /> ×
+        <input id="h" type="number" step="0.1" min="1" /> mm
+      </label>
+    </div>
+    <div class="group">
+      <label>Position X <input id="x" type="number" step="0.5" /> Y <input id="y" type="number" step="0.5" /> mm</label>
+      <button id="btn-center">Center</button>
+      <button id="btn-fit">Fit to hoop</button>
+    </div>
+    <div class="spacer"></div>
+    <div class="group">
+      <label>File name <input id="name" maxlength="16" value="DESIGN1" /></label>
+      <button id="btn-usb" class="primary" title="Writes NAME.EXP, .inf and .bmp into the EmbF5 folder. Pick the USB stick, or the EmbF5 folder on it (Chrome / Edge).">Save to USB…</button>
+      <button id="btn-zip" title="Download a ZIP containing the EmbF5 folder">Download ZIP</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="toolbox">
+      <button data-tool="select" title="Select / move (V)">⬉</button>
+      <button data-tool="rect" title="Rectangle (R)">▭</button>
+      <button data-tool="ellipse" title="Ellipse (E)">◯</button>
+      <button data-tool="polygon" title="Polygon / star (P)">⬡</button>
+      <button data-tool="draw" title="Line / free shape (L)">✎</button>
+      <button data-tool="text" title="Text (T)">T</button>
+      <div class="tsep"></div>
+      <label class="tcol" title="Colour for new shapes and text"><input type="color" id="draw-color" value="#1565c0" /></label>
+      <select id="draw-type" title="How new shapes are stitched">
+        <option value="fill">Fill</option>
+        <option value="run">Outline</option>
+        <option value="satin">Satin</option>
+      </select>
+    </div>
+    <section id="stage">
+      <canvas id="cv"></canvas>
+      <div id="stage-tools">
+        <button id="btn-fitview" title="Zoom to the hoop">Fit view</button>
+        <label><input type="checkbox" id="chk-jumps" /> show jumps</label>
+      </div>
+      <div id="drop-hint">Drop an SVG file here<br /><small>or click “Open SVG…” / “Sample”</small></div>
+    </section>
+
+    <aside id="side">
+      <h2>Objects <small>(stitched top to bottom)</small></h2>
+      <ul id="objlist"></ul>
+      <div id="listtools">
+        <button id="btn-up" title="Stitch earlier">▲ Up</button>
+        <button id="btn-down" title="Stitch later">▼ Down</button>
+        <button id="btn-dup" title="Duplicate (Ctrl+D)">Duplicate</button>
+        <button id="btn-del">Delete</button>
+      </div>
+      <h2>Properties</h2>
+      <div id="props"><p class="muted">Select an object in the list or click it in the hoop.</p></div>
+    </aside>
+  </main>
+
+  <footer>
+    <div id="player">
+      <button id="btn-play" title="Play / pause stitch preview">▶</button>
+      <input id="scrub" type="range" min="0" max="0" value="0" />
+      <select id="speed" title="Playback speed">
+        <option value="10">slow</option>
+        <option value="60" selected>normal</option>
+        <option value="300">fast</option>
+        <option value="1500">very fast</option>
+      </select>
+      <span id="pinfo"></span>
+    </div>
+    <div id="status"></div>
+  </footer>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="70mm" viewBox="0 0 100 70">
+  <!-- blue ring with a hole: tests fill without bridging the hole -->
+  <path d="M25 35 A25 25 0 1 0 75 35 A25 25 0 1 0 25 35 Z M35 35 A15 15 0 1 0 65 35 A15 15 0 1 0 35 35 Z"
+        fill="#1565c0" fill-rule="evenodd"/>
+  <!-- asymmetric red letter F: tests orientation -->
+  <path d="M44 28 H56 V31 H48 V34 H54 V37 H48 V43 H44 Z" fill="#c62828"/>
+  <!-- green wavy line, 3 mm wide: satin column -->
+  <path d="M10 64 C30 52 45 74 60 62 S85 57 92 64" fill="none" stroke="#2e7d32" stroke-width="3"/>
+  <!-- purple thin outline: running stitch -->
+  <polygon points="88,4 91,12 99,12 93,17 95,25 88,20 81,25 83,17 77,12 85,12" fill="none" stroke="#6a1b9a" stroke-width="0.4"/>
+</svg>

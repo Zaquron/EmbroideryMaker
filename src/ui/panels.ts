@@ -1,0 +1,211 @@
+import type { EmbObject, Params, StitchType } from '../core/types';
+import { checkpoint, recomputeNow, recomputeSoon, selected, state, subscribe } from '../state';
+import { deleteSelected, duplicateSelected, moveInOrder, openTextDialog, selectObject, selectedBox, setSelectedBox, setSelectedType } from './actions';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+export function initPanels(): void {
+  const list = $('objlist');
+
+  const renderList = () => {
+    list.replaceChildren();
+    for (const o of state.design.objects) {
+      const li = document.createElement('li');
+      li.className = (o.id === state.selectedId || state.selectAll ? 'sel ' : '') + (o.enabled ? '' : 'off');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = o.enabled;
+      cb.title = 'Include in the embroidery';
+      cb.addEventListener('click', (e) => e.stopPropagation());
+      cb.addEventListener('change', () => {
+        checkpoint();
+        o.enabled = cb.checked;
+        li.classList.toggle('off', !o.enabled);
+        recomputeNow();
+      });
+      const sw = document.createElement('span');
+      sw.className = 'sw';
+      sw.style.background = o.color;
+      const nm = document.createElement('span');
+      nm.className = 'nm';
+      nm.textContent = o.name;
+      nm.title = o.name;
+      const tp = document.createElement('span');
+      tp.className = 'tp';
+      tp.textContent = o.type;
+      li.append(cb, sw, nm, tp);
+      li.addEventListener('click', () => selectObject(o.id));
+      li.addEventListener('dblclick', () => {
+        if (o.text) openTextDialog();
+      });
+      list.append(li);
+    }
+    list.querySelector('li.sel')?.scrollIntoView({ block: 'nearest' });
+  };
+
+  const renderProps = () => {
+    const box = $('props');
+    const o = selected();
+    box.replaceChildren();
+    if (!o) {
+      box.innerHTML = '<p class="muted">Select an object in the list or click it in the hoop.</p>';
+      return;
+    }
+    const set = (patch: Partial<Params>) => {
+      checkpoint('p' + o.id + Object.keys(patch).join());
+      Object.assign(o.params, patch);
+      recomputeSoon();
+    };
+    box.append(
+      textRow('Name', o.name, (v) => {
+        checkpoint('n' + o.id);
+        o.name = v;
+        renderList();
+      }),
+      colorRow('Thread colour', o.color, (v) => {
+        checkpoint('c' + o.id);
+        o.color = v;
+        recomputeSoon();
+        renderList();
+      }),
+      selectRow('Stitch type', o.type, [['fill', 'Fill (area)'], ['satin', 'Satin (column)'], ['run', 'Running stitch']], (v) => {
+        setSelectedType(v as StitchType);
+      }),
+    );
+    const b = selectedBox();
+    if (b) {
+      const f = (n: number) => Math.round(n * 100) / 100;
+      const apply = (patch: Partial<{ x: number; y: number; w: number; h: number }>) => {
+        const cur = selectedBox()!;
+        const w = patch.w ?? cur.x1 - cur.x0;
+        const h = patch.h ?? cur.y1 - cur.y0;
+        const cx = patch.x ?? (cur.x0 + cur.x1) / 2;
+        const cy = patch.y ?? (cur.y0 + cur.y1) / 2;
+        setSelectedBox({ x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 });
+      };
+      const hdr = document.createElement('h3');
+      hdr.className = 'sub';
+      hdr.textContent = 'Position & size (mm)';
+      box.append(
+        hdr,
+        numRow('Centre X', f((b.x0 + b.x1) / 2), 0.5, -500, 500, (v) => apply({ x: v })),
+        numRow('Centre Y', f((b.y0 + b.y1) / 2), 0.5, -500, 500, (v) => apply({ y: v })),
+        numRow('Width', f(b.x1 - b.x0), 0.5, 1, 500, (v) => apply({ w: v })),
+        numRow('Height', f(b.y1 - b.y0), 0.5, 1, 500, (v) => apply({ h: v })),
+      );
+      const st = document.createElement('h3');
+      st.className = 'sub';
+      st.textContent = 'Stitching';
+      box.append(st);
+    }
+    if (o.text) {
+      const eb = document.createElement('button');
+      eb.textContent = 'Edit text…';
+      eb.addEventListener('click', () => openTextDialog());
+      box.append(eb);
+    }
+    if (o.type === 'fill') {
+      box.append(
+        numRow('Angle (°)', o.params.angle, 1, -180, 180, (v) => set({ angle: v })),
+        numRow('Row spacing (mm)', o.params.density, 0.05, 0.2, 1.5, (v) => set({ density: v })),
+        numRow('Stitch length (mm)', o.params.stitchLength, 0.1, 1, 6, (v) => set({ stitchLength: v })),
+        numRow('Pull compensation (mm)', o.params.pullComp, 0.05, 0, 1, (v) => set({ pullComp: v })),
+        checkRow('Underlay', o.params.underlay, (v) => set({ underlay: v })),
+      );
+    } else if (o.type === 'satin') {
+      box.append(
+        numRow('Width (mm)', o.params.satinWidth, 0.1, 0.8, 7, (v) => set({ satinWidth: v })),
+        numRow('Stitch spacing (mm)', o.params.density, 0.05, 0.2, 1.5, (v) => set({ density: v })),
+        numRow('Pull compensation (mm)', o.params.pullComp, 0.05, 0, 1, (v) => set({ pullComp: v })),
+        checkRow('Underlay (centre run)', o.params.underlay, (v) => set({ underlay: v })),
+      );
+    } else {
+      box.append(numRow('Stitch length (mm)', o.params.stitchLength, 0.1, 0.8, 6, (v) => set({ stitchLength: v })));
+    }
+    const hint = document.createElement('p');
+    hint.className = 'hint';
+    hint.textContent =
+      o.type === 'fill'
+        ? 'Lower row spacing = denser. Underlay stabilises the fabric under the fill.'
+        : o.type === 'satin'
+          ? 'Satin columns above 7 mm are not reliable on the machine.'
+          : 'Good for thin outlines and details.';
+    box.append(hint);
+  };
+
+  subscribe((k) => {
+    if (k === 'structure') {
+      renderList();
+      renderProps();
+    }
+  });
+
+  // list tools
+  $('btn-up').addEventListener('click', () => moveInOrder('up'));
+  $('btn-down').addEventListener('click', () => moveInOrder('down'));
+  $('btn-dup').addEventListener('click', duplicateSelected);
+  $('btn-del').addEventListener('click', deleteSelected);
+}
+
+// ------------------------------------------------------------ form helpers
+function row(label: string, control: HTMLElement): HTMLElement {
+  const r = document.createElement('div');
+  r.className = 'row';
+  const l = document.createElement('label');
+  l.textContent = label;
+  r.append(l, control);
+  return r;
+}
+
+function numRow(label: string, value: number, step: number, min: number, max: number, on: (v: number) => void): HTMLElement {
+  const i = document.createElement('input');
+  i.type = 'number';
+  i.step = String(step);
+  i.min = String(min);
+  i.max = String(max);
+  i.value = String(Math.round(value * 1000) / 1000);
+  i.addEventListener('input', () => {
+    const v = parseFloat(i.value);
+    if (Number.isFinite(v)) on(Math.max(min, Math.min(max, v)));
+  });
+  return row(label, i);
+}
+
+function textRow(label: string, value: string, on: (v: string) => void): HTMLElement {
+  const i = document.createElement('input');
+  i.type = 'text';
+  i.value = value;
+  i.addEventListener('input', () => on(i.value));
+  return row(label, i);
+}
+
+function colorRow(label: string, value: string, on: (v: string) => void): HTMLElement {
+  const i = document.createElement('input');
+  i.type = 'color';
+  i.value = value;
+  i.addEventListener('input', () => on(i.value));
+  return row(label, i);
+}
+
+function checkRow(label: string, value: boolean, on: (v: boolean) => void): HTMLElement {
+  const i = document.createElement('input');
+  i.type = 'checkbox';
+  i.checked = value;
+  i.addEventListener('change', () => on(i.checked));
+  return row(label, i);
+}
+
+function selectRow(label: string, value: string, opts: [string, string][], on: (v: string) => void): HTMLElement {
+  const s = document.createElement('select');
+  for (const [v, t] of opts) {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = t;
+    s.append(o);
+  }
+  s.value = value;
+  s.addEventListener('change', () => on(s.value));
+  return row(label, s);
+}
+
+export type { EmbObject };
