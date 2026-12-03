@@ -6,7 +6,7 @@ Runs entirely in the browser, offline. No installation is needed to *use* it.
 ## Using it
 
 1. Open `EmbroideryMaker.html` in Chrome or Edge (double-click). No installation, no internet needed.
-2. Start a design: **File → Open SVG…** (or drop a file on the window), **Sample**, or draw with the toolbox on the left.
+2. Start a design: **File → Open SVG…** (or drop a file on the window), or draw with the toolbox on the left.
 3. Choose the hoop in the toolbar (40 × 40, 100 × 100 or 170 × 100 mm; remembered) and check the hoop view. Drag an object to move it, mouse wheel to zoom, right-drag / Shift-drag to pan.
 4. Select objects in the list (or click them) and adjust stitch type, density, angle, colour, position and size.
    Objects are stitched from the top of the list down.
