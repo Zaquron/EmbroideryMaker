@@ -1,6 +1,7 @@
 import { bbox } from './core/geometry';
 import { buildStitches } from './core/sequence';
 import { clone } from './core/ops';
+import { HOOP, HOOPS, setHoop } from './core/types';
 import type { Design, EmbObject, StitchResult } from './core/types';
 
 /** 'structure': object list / selection changed. 'stitches': stitches were rebuilt. 'view': only redraw. */
@@ -152,13 +153,15 @@ export function clearHistory(): void {
 
 // ------------------------------------------------------------ project files
 export function serializeProject(): string {
-  return JSON.stringify({ format: 'bernette-embroidery-maker', version: 1, name: state.name, design: state.design });
+  return JSON.stringify({ format: 'bernette-embroidery-maker', version: 1, name: state.name, hoop: { ...HOOP }, design: state.design });
 }
 
 export function loadProject(text: string): void {
   const j = JSON.parse(text);
   if (j?.format !== 'bernette-embroidery-maker' || !j.design?.objects) throw new Error('This is not an Embroidery Maker project file.');
   clearHistory();
+  const hp = HOOPS.find((h) => h.width === j.hoop?.width && h.height === j.hoop?.height);
+  if (hp) setHoop(hp.width, hp.height);
   state.design = j.design as Design;
   state.name = String(j.name ?? 'DESIGN1');
   state.selectedId = state.design.objects[0]?.id ?? null;

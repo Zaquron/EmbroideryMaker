@@ -1,6 +1,5 @@
 import './style.css';
-import sampleSvg from '../samples/sample.svg?raw';
-import { HOOP } from './core/types';
+import { HOOP, HOOPS, setHoop } from './core/types';
 import { checkpoint, designSize, emit, recomputeNow, state, subscribe } from './state';
 import { Stage } from './ui/stage';
 import { initPanels } from './ui/panels';
@@ -17,7 +16,23 @@ const loadSvgText = A.loadSvgText;
 
 // ------------------------------------------------------------ loading
 $('btn-open').addEventListener('click', A.openSvg);
-$('btn-sample').addEventListener('click', () => loadSvgText(sampleSvg, 'SAMPLE'));
+
+// hoop selector
+const hoopSel = $<HTMLSelectElement>('hoop');
+for (const h of HOOPS) hoopSel.add(new Option(`${h.width} × ${h.height} mm`, `${h.width}x${h.height}`));
+try {
+  const saved = HOOPS.find((h) => `${h.width}x${h.height}` === localStorage.getItem('hoop'));
+  if (saved) {
+    setHoop(saved.width, saved.height);
+    emit('fitview');
+  }
+} catch {
+  /* storage may be unavailable */
+}
+hoopSel.addEventListener('change', () => {
+  const h = HOOPS.find((x) => `${x.width}x${x.height}` === hoopSel.value)!;
+  A.setHoopSize(h.width, h.height);
+});
 $('btn-undo').addEventListener('click', A.undo);
 $('btn-redo').addEventListener('click', A.redo);
 
@@ -198,6 +213,7 @@ $<HTMLSelectElement>('draw-type').addEventListener('change', (e) => {
 });
 
 function syncChrome(): void {
+  hoopSel.value = `${HOOP.width}x${HOOP.height}`;
   toolButtons.forEach((b) => b.classList.toggle('active', b.dataset.tool === state.tool));
   num('btn-undo').disabled = !A.canUndo();
   num('btn-redo').disabled = !A.canRedo();

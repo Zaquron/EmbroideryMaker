@@ -5,7 +5,7 @@ import {
   recentreSource, rotateObjects, setObjectBox, toSource, translateObjects,
 } from '../core/ops';
 import { ellipsePath, polygonPath, rectPath } from '../core/shapes';
-import { defaultParams, HOOP } from '../core/types';
+import { defaultParams, HOOP, setHoop } from '../core/types';
 import type { EmbObject, Path, StitchType, TextSpec } from '../core/types';
 import { importSvg } from '../svg/import';
 import { defaultTextSpec, layoutText } from '../text/layout';
@@ -169,6 +169,17 @@ export async function exportUsb(): Promise<void> {
     if (e instanceof DOMException && e.name === 'AbortError') return;
     alert('Could not write the files: ' + (e instanceof Error ? e.message : String(e)) + '\n\nIf the browser refuses the whole USB drive, pick the EmbF5 folder on the stick instead, or use "Download ZIP".');
   }
+}
+
+export function setHoopSize(width: number, height: number): void {
+  setHoop(width, height);
+  try {
+    localStorage.setItem('hoop', `${width}x${height}`);
+  } catch {
+    /* storage may be unavailable */
+  }
+  emit('fitview');
+  emit('stitches');
 }
 
 // ------------------------------------------------------------ edit

@@ -96,13 +96,17 @@ export class Stage {
     ctx.strokeStyle = '#e8eaee';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    for (let x = -80; state.showGrid && x <= 80; x += 10) {
-      ctx.moveTo(this.sx(x), hy);
-      ctx.lineTo(this.sx(x), hy + hh);
+    for (let x = 0; state.showGrid && x <= HOOP.width / 2; x += 10) {
+      for (const xx of x ? [-x, x] : [0]) {
+        ctx.moveTo(this.sx(xx), hy);
+        ctx.lineTo(this.sx(xx), hy + hh);
+      }
     }
-    for (let y = -50; state.showGrid && y <= 50; y += 10) {
-      ctx.moveTo(hx, this.sy(y));
-      ctx.lineTo(hx + hw, this.sy(y));
+    for (let y = 0; state.showGrid && y <= HOOP.height / 2; y += 10) {
+      for (const yy of y ? [-y, y] : [0]) {
+        ctx.moveTo(hx, this.sy(yy));
+        ctx.lineTo(hx + hw, this.sy(yy));
+      }
     }
     ctx.stroke();
     ctx.strokeStyle = '#b9bec8';
