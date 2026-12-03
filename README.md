@@ -7,7 +7,7 @@ Runs entirely in the browser, offline. No installation is needed to *use* it.
 
 1. Open `EmbroideryMaker.html` in Chrome or Edge (double-click). No installation, no internet needed.
 2. Start a design: **File → Open SVG…** (or drop a file on the window), or draw with the toolbox on the left.
-3. Choose the hoop in the toolbar (40 × 40, 100 × 100 or 170 × 110 mm; remembered) and check the hoop view. Drag an object to move it, mouse wheel to zoom, right-drag / Shift-drag to pan.
+3. Choose the hoop in the toolbar (40 × 40, 100 × 100 or 110 × 170 mm; remembered) and check the hoop view. Drag an object to move it, mouse wheel to zoom, right-drag / Shift-drag to pan.
 4. Select objects in the list (or click them) and adjust stitch type, density, angle, colour, position and size.
    Objects are stitched from the top of the list down.
 5. Press ▶ (or Space) to preview the stitching.
@@ -61,7 +61,7 @@ CorelDRAW: export as SVG (File → Export).
   Thread count must equal colour changes + 1. The palette byte is not needed (0 works).
 * `NAME.bmp` – 100 × 100, 8 bit, standard Windows palette. Optional for the machine; written anyway.
 * Everything goes in the `EmbF5` folder of the USB stick.
-* Hoop sizes offered: 40 × 40, 100 × 100 and 170 × 110 mm.
+* Hoop sizes offered: 40 × 40, 100 × 100 and 110 × 170 mm.
 
 ## Development (Windows)
 

@@ -99,11 +99,11 @@ export interface StitchResult {
 export const HOOPS: { width: number; height: number }[] = [
   { width: 40, height: 40 },
   { width: 100, height: 100 },
-  { width: 170, height: 110 },
+  { width: 110, height: 170 },
 ];
 
 /** The active hoop (mutated by setHoop so every module sees the current size). */
-export const HOOP = { width: 170, height: 110 };
+export const HOOP = { width: 110, height: 170 };
 
 export function setHoop(width: number, height: number): void {
   HOOP.width = width;
