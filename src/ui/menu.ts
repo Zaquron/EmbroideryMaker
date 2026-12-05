@@ -72,6 +72,9 @@ export const MENUS: Menu[] = [
       { id: 't-text', label: 'Text', key: 'T', run: tool('text') },
       { sep: true },
       { id: 'insert-svg2', label: 'SVG drawing…', run: A.insertSvg },
+      { sep: true },
+      { id: 'load-font', label: 'Load font file…', run: A.loadFontFile },
+      { id: 'manage-fonts', label: 'Loaded fonts…', run: A.manageFontsDialog },
     ],
   },
   {

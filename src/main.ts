@@ -5,6 +5,7 @@ import { Stage } from './ui/stage';
 import { initPanels } from './ui/panels';
 import * as A from './ui/actions';
 import { initMenuBar, polygonOptions } from './ui/menu';
+import { restoreUserFonts } from './text/userfonts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const num = (id: string) => $<HTMLInputElement>(id);
@@ -16,6 +17,8 @@ const loadSvgText = A.loadSvgText;
 
 // ------------------------------------------------------------ loading
 $('btn-open').addEventListener('click', A.openSvg);
+
+void restoreUserFonts();
 
 // hoop selector
 const hoopSel = $<HTMLSelectElement>('hoop');

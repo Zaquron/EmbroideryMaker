@@ -30,6 +30,13 @@ export interface Params {
   satinWidth: number;
   /** Fill rule for overlapping / nested contours (default even-odd). */
   fillRule?: FillRule;
+  /** Fill only: stitch an outline around the shape after the fill (default on). */
+  outline?: boolean;
+  outlineType?: 'run' | 'satin';
+  /** Satin outline width in mm. */
+  outlineWidth?: number;
+  /** Outline thread colour; empty = same as the fill. */
+  outlineColor?: string;
 }
 
 export interface TextSpec {
@@ -120,5 +127,5 @@ export function defaultParams(type: StitchType): Params {
     satinWidth: 3,
   };
   if (type === 'run') return { ...base, stitchLength: 2.5, underlay: false, pullComp: 0 };
-  return base;
+  return { ...base, outline: true, outlineType: 'run', outlineWidth: 1.2, outlineColor: '' };
 }

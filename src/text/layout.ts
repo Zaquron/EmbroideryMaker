@@ -20,6 +20,18 @@ export interface FontSet {
   ext?: Font;
 }
 
+/** Characters of `text` that no file of the typeface can draw. */
+export function missingGlyphs(text: string, set: FontSet): string[] {
+  const miss = new Set<string>();
+  for (const ch of [...text]) {
+    if (/\s/.test(ch)) continue;
+    if (set.latin.charToGlyphIndex(ch) > 0) continue;
+    if (set.ext && set.ext.charToGlyphIndex(ch) > 0) continue;
+    miss.add(ch);
+  }
+  return [...miss];
+}
+
 function pickFont(set: FontSet, ch: string): Font {
   if (set.latin.charToGlyphIndex(ch) > 0) return set.latin;
   if (set.ext && set.ext.charToGlyphIndex(ch) > 0) return set.ext;

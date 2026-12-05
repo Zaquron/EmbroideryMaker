@@ -159,3 +159,5 @@ h3.sub { font-size: 12px; color: var(--muted); margin: 12px 0 2px; text-transfor
 .dtext p { margin: 6px 0; line-height: 1.45; }
 table.keys td { padding: 2px 14px 2px 0; }
 table.keys td:first-child { font-weight: 600; white-space: nowrap; }
+.fontlist { list-style: none; margin: 8px 0 0; padding: 0; }
+.fontlist li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }

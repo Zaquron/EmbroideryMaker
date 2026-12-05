@@ -28,6 +28,8 @@ interface Entry {
   label: string;
   regular: [string, string];
   bold?: [string, string];
+  /** A font file loaded by the user (one file, no separate extended file). */
+  user?: { name: string; data: ArrayBuffer };
 }
 
 export const FONT_LIST: Entry[] = [
@@ -53,8 +55,52 @@ export function hasBold(id: string): boolean {
   return !!FONT_LIST.find((f) => f.id === id)?.bold;
 }
 
+// ------------------------------------------------------------ fonts loaded by the user
+function hashBytes(data: ArrayBuffer): string {
+  const u = new Uint8Array(data);
+  let h = 2166136261;
+  for (let i = 0; i < u.length; i++) h = Math.imul(h ^ u[i], 16777619) >>> 0;
+  return h.toString(36);
+}
+
+export const userFontList = (): Entry[] => FONT_LIST.filter((f) => f.user);
+
+/** Register a TTF / OTF / WOFF file. Returns the font id (the same file always gives the same id). */
+export function addUserFont(data: ArrayBuffer, fileName: string): { id: string; name: string } {
+  let font;
+  try {
+    font = opentype.parse(data);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    throw new Error(/wOF2/i.test(msg) ? 'WOFF2 files are not supported. Use a .ttf, .otf or .woff file.' : `This is not a usable font file (${msg}).`);
+  }
+  const names = font.names as unknown as Record<string, Record<string, string> | undefined>;
+  const name = (names.fullName?.en || names.fontFamily?.en || fileName.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ')).trim();
+  const id = 'user:' + hashBytes(data);
+  if (!FONT_LIST.some((f) => f.id === id)) {
+    FONT_LIST.push({ id, label: `${name} (loaded)`, regular: ['', ''], user: { name, data } });
+  }
+  return { id, name };
+}
+
+export function removeUserFont(id: string): void {
+  const i = FONT_LIST.findIndex((f) => f.id === id && f.user);
+  if (i >= 0) FONT_LIST.splice(i, 1);
+  for (const k of [...cache.keys()]) if (k.startsWith(id)) cache.delete(k);
+}
+
+export const userFontData = (id: string): { name: string; data: ArrayBuffer } | undefined => FONT_LIST.find((f) => f.id === id)?.user;
+
 export function getFont(id: string, bold: boolean): FontSet {
   const e = FONT_LIST.find((f) => f.id === id) ?? FONT_LIST[0];
+  if (e.user) {
+    let set = cache.get(e.id);
+    if (!set) {
+      set = { latin: opentype.parse(e.user.data) };
+      cache.set(e.id, set);
+    }
+    return set;
+  }
   const files = bold && e.bold ? e.bold : e.regular;
   const key = e.id + (files === e.bold ? ':b' : ':r');
   let set = cache.get(key);

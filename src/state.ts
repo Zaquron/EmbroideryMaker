@@ -2,6 +2,8 @@ import { bbox } from './core/geometry';
 import { buildStitches } from './core/sequence';
 import { clone } from './core/ops';
 import { HOOP, HOOPS, setHoop } from './core/types';
+import { addUserFont, userFontData } from './text/fonts';
+import { persistFont } from './text/userfonts';
 import type { Design, EmbObject, StitchResult } from './core/types';
 
 /** 'structure': object list / selection changed. 'stitches': stitches were rebuilt. 'view': only redraw. */
@@ -152,13 +154,38 @@ export function clearHistory(): void {
 }
 
 // ------------------------------------------------------------ project files
+function toBase64(buf: ArrayBuffer): string {
+  const u = new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
 export function serializeProject(): string {
-  return JSON.stringify({ format: 'bernette-embroidery-maker', version: 1, name: state.name, hoop: { ...HOOP }, design: state.design });
+  // fonts loaded by the user travel inside the project so it opens anywhere
+  const fonts: Record<string, { name: string; data: string }> = {};
+  for (const o of state.design.objects) {
+    const id = o.text?.font;
+    const f = id ? userFontData(id) : undefined;
+    if (id && f && !fonts[id]) fonts[id] = { name: f.name, data: toBase64(f.data) };
+  }
+  return JSON.stringify({ format: 'bernette-embroidery-maker', version: 1, name: state.name, hoop: { ...HOOP }, fonts, design: state.design });
 }
 
 export function loadProject(text: string): void {
   const j = JSON.parse(text);
   if (j?.format !== 'bernette-embroidery-maker' || !j.design?.objects) throw new Error('This is not an Embroidery Maker project file.');
+  for (const f of Object.values((j.fonts ?? {}) as Record<string, { name: string; data: string }>)) {
+    try {
+      const bin = atob(f.data);
+      const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      const r = addUserFont(buf.buffer, f.name);
+      void persistFont(r.id, r.name, buf.buffer);
+    } catch {
+      /* a damaged font in the file: the text keeps its outlines anyway */
+    }
+  }
   clearHistory();
   const hp = HOOPS.find((h) => h.width === j.hoop?.width && h.height === j.hoop?.height);
   if (hp) setHoop(hp.width, hp.height);

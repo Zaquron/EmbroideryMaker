@@ -8,7 +8,8 @@ export type Field =
   | { key: string; label: string; type: 'color'; value: string }
   | { key: string; label: string; type: 'select'; value: string; options: [string, string][] }
   | { key: string; label: string; type: 'range'; value: number; min: number; max: number; step?: number }
-  | { key: string; label: string; type: 'note'; value: string };
+  | { key: string; label: string; type: 'note'; value: string }
+  | { key: string; label: string; type: 'button'; text: string; onClick: (box: HTMLElement) => void };
 
 export type Values = Record<string, string | number | boolean>;
 
@@ -43,7 +44,7 @@ export function showDialog(opt: DialogOptions): HTMLElement {
   const read = (): Values => {
     const v: Values = {};
     for (const f of opt.fields) {
-      if (f.type === 'note') continue;
+      if (f.type === 'note' || f.type === 'button') continue;
       const el = inputs.get(f.key)!;
       if (f.type === 'check') v[f.key] = (el as HTMLInputElement).checked;
       else if (f.type === 'number' || f.type === 'range') {
@@ -64,6 +65,15 @@ export function showDialog(opt: DialogOptions): HTMLElement {
       p.textContent = f.value;
       notes.set(f.key, p);
       box.append(p);
+      continue;
+    }
+    if (f.type === 'button') {
+      const b = document.createElement('button');
+      b.textContent = f.text;
+      b.type = 'button';
+      b.addEventListener('click', () => f.onClick(box));
+      row.append(b);
+      box.append(row);
       continue;
     }
     const label = document.createElement('label');

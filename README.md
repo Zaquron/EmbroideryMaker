@@ -35,8 +35,21 @@ Shortcuts: Ctrl+O/S/E/Z/Y/D/A/N, Delete, arrows (Shift = 5 mm), V R E P L T for 
   click on the first point to close a filled shape; Esc cancels.
 * **Text**: click in the hoop. Fonts: Roboto Slab, Roboto, Oswald, Playfair Display, Pacifico, Lobster
   (all bundled, SIL OFL), including Hungarian letters (á é í ó ö ő ú ü ű). Several lines, alignment, letter and line
-  spacing, arch / smile curve, outline-only. Text stays editable (select it, Edit → Edit text… or Enter).
+  spacing, arch / smile curve, outline-only, and **your own fonts** (see below). Text stays editable (select it, Edit → Edit text… or Enter).
   Letters smaller than ~6 mm do not fill neatly; use a larger height, a bold font or "Outline only".
+
+### Your own fonts
+*Insert → Load font file…* (or the button in the text dialog) adds any `.ttf`, `.otf` or `.woff` file from your PC
+(not `.woff2`). Loaded fonts are stored permanently in the browser (IndexedDB) and appear in the font list from then on.
+*Insert → Loaded fonts…* lists and removes them. A project file (`.embproj`) carries the fonts its text uses, so it
+opens correctly on any PC. The text dialog warns when a font has no glyph for a letter you typed (a font without
+Hungarian ő/ű, for example). Browser storage can be wiped by clearing site data, so keep the font files too.
+Check the font's licence: embroidering text with a font is normally fine, but do not redistribute fonts you do not own.
+
+### Outline around fills
+Every fill gets an outline stitched after the fill, for a crisp edge and contrast on the fabric (holes get one too).
+Select a fill and use **Outline around fill** in the properties: running stitch or narrow satin (0.6–3 mm), same thread
+or its own colour (a different colour adds thread changes). *Design → Stitch settings* switches it for all fills at once.
 
 ### Merging colours
 *Design → Merge same colours* reorders the objects so each thread colour is stitched once (fewer thread changes).

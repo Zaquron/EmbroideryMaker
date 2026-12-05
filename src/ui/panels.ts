@@ -111,7 +111,28 @@ export function initPanels(): void {
         numRow('Stitch length (mm)', o.params.stitchLength, 0.1, 1, 6, (v) => set({ stitchLength: v })),
         numRow('Pull compensation (mm)', o.params.pullComp, 0.05, 0, 1, (v) => set({ pullComp: v })),
         checkRow('Underlay', o.params.underlay, (v) => set({ underlay: v })),
+        checkRow('Outline around fill', o.params.outline !== false, (v) => {
+          set({ outline: v });
+          renderProps();
+        }),
       );
+      if (o.params.outline !== false) {
+        const sameColor = !o.params.outlineColor;
+        box.append(
+          selectRow('Outline stitch', o.params.outlineType ?? 'run', [['run', 'Running stitch'], ['satin', 'Narrow satin']], (v) => {
+            set({ outlineType: v as 'run' | 'satin' });
+            renderProps();
+          }),
+        );
+        if (o.params.outlineType === 'satin') box.append(numRow('Outline width (mm)', o.params.outlineWidth ?? 1.2, 0.1, 0.6, 3, (v) => set({ outlineWidth: v })));
+        box.append(
+          checkRow('Outline in fill colour', sameColor, (v) => {
+            set({ outlineColor: v ? '' : darker(o.color) });
+            renderProps();
+          }),
+        );
+        if (!sameColor) box.append(colorRow('Outline colour', o.params.outlineColor!, (v) => set({ outlineColor: v })));
+      }
     } else if (o.type === 'satin') {
       box.append(
         numRow('Width (mm)', o.params.satinWidth, 0.1, 0.8, 7, (v) => set({ satinWidth: v })),
@@ -145,6 +166,13 @@ export function initPanels(): void {
   $('btn-down').addEventListener('click', () => moveInOrder('down'));
   $('btn-dup').addEventListener('click', duplicateSelected);
   $('btn-del').addEventListener('click', deleteSelected);
+}
+
+/** A darker shade of a colour, used as the initial outline colour for contrast. */
+function darker(hex: string): string {
+  const h = hex.replace('#', '');
+  const c = [0, 2, 4].map((i) => Math.round(parseInt(h.slice(i, i + 2), 16) * 0.45));
+  return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
 }
 
 // ------------------------------------------------------------ form helpers

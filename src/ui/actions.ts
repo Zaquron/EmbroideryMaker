@@ -8,8 +8,9 @@ import { ellipsePath, polygonPath, rectPath } from '../core/shapes';
 import { defaultParams, HOOP, setHoop } from '../core/types';
 import type { EmbObject, Path, StitchType, TextSpec } from '../core/types';
 import { importSvg } from '../svg/import';
-import { defaultTextSpec, layoutText } from '../text/layout';
-import { getFont, FONT_LIST, hasBold } from '../text/fonts';
+import { defaultTextSpec, layoutText, missingGlyphs } from '../text/layout';
+import { addUserFont, FONT_LIST, getFont, hasBold, removeUserFont, userFontList } from '../text/fonts';
+import { forgetFont, persistFont } from '../text/userfonts';
 import {
   canRedo, canUndo, checkpoint, clearHistory, emit, loadDesign, loadProject, recomputeNow, redo, refreshBase,
   serializeProject, state, undo,
@@ -367,6 +368,7 @@ export function stitchSettingsDialog(): void {
       { key: 'stitchLength', label: 'Fill stitch length (mm)', type: 'number', value: f.stitchLength, min: 1, max: 6, step: 0.1 },
       { key: 'pullComp', label: 'Pull compensation (mm)', type: 'number', value: f.pullComp, min: 0, max: 1, step: 0.05 },
       { key: 'underlay', label: 'Underlay', type: 'check', value: f.underlay },
+      { key: 'outline', label: 'Outline around fills', type: 'check', value: f.outline !== false },
     ],
     okText: 'Apply to all',
     onOk: (v) => {
@@ -376,6 +378,7 @@ export function stitchSettingsDialog(): void {
         o.params.density = Number(v.density);
         o.params.pullComp = Number(v.pullComp);
         o.params.underlay = Boolean(v.underlay);
+        if (o.type === 'fill') o.params.outline = Boolean(v.outline);
         if (o.type === 'fill') o.params.stitchLength = Number(v.stitchLength);
       }
       emit('structure');
@@ -442,6 +445,60 @@ function generateText(o: EmbObject, spec: TextSpec): void {
   if (o.type === 'fill') o.params.fillRule = 'nonzero';
 }
 
+/** Let the user pick a .ttf / .otf / .woff file; it is kept permanently in this browser. */
+export function pickFontFile(): Promise<{ id: string; name: string } | null> {
+  return new Promise((resolve) => {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.ttf,.otf,.woff,font/ttf,font/otf,font/woff';
+    inp.addEventListener('cancel', () => resolve(null));
+    inp.addEventListener('change', async () => {
+      const f = inp.files?.[0];
+      if (!f) return resolve(null);
+      try {
+        const data = await f.arrayBuffer();
+        const r = addUserFont(data, f.name);
+        const stored = await persistFont(r.id, r.name, data);
+        flash(stored ? `Font "${r.name}" added and stored permanently in this browser.` : `Font "${r.name}" added, but the browser refused permanent storage: it is only available until you close the page (it is still saved inside projects that use it).`);
+        resolve(r);
+      } catch (e) {
+        alert(e instanceof Error ? e.message : String(e));
+        resolve(null);
+      }
+    });
+    inp.click();
+  });
+}
+
+export const loadFontFile = (): void => void pickFontFile();
+
+export function manageFontsDialog(): void {
+  const list = userFontList();
+  const html = list.length
+    ? '<p>Fonts you loaded are stored permanently in this browser.</p><ul class="fontlist"></ul>'
+    : '<p>No fonts loaded yet. Use <b>Insert → Load font file…</b> (.ttf, .otf or .woff).</p>';
+  showInfo('Loaded fonts', html);
+  const ul = document.querySelector('.dialog .fontlist');
+  if (!ul) return;
+  for (const f of list) {
+    const li = document.createElement('li');
+    const span = document.createElement('span');
+    span.textContent = f.user!.name;
+    const used = state.design.objects.filter((o) => o.text?.font === f.id).length;
+    if (used) span.textContent += ` (used by ${used} text object${used === 1 ? '' : 's'})`;
+    const b = document.createElement('button');
+    b.textContent = 'Remove';
+    b.addEventListener('click', async () => {
+      if (used && !confirm('This font is used by text in the current design. The text stays as it is, but editing it will switch to another font. Remove anyway?')) return;
+      removeUserFont(f.id);
+      await forgetFont(f.id);
+      manageFontsDialog();
+    });
+    li.append(span, b);
+    ul.append(li);
+  }
+}
+
 export function openTextDialog(at?: { x: number; y: number }): void {
   const editing = at ? undefined : selObj()?.text ? selObj() : undefined;
   if (!at && !editing) {
@@ -459,12 +516,15 @@ export function openTextDialog(at?: { x: number; y: number }): void {
     spec.text = 'Text';
   }
   const fonts: [string, string][] = FONT_LIST.map((f) => [f.id, f.label]);
+  const knownFont = FONT_LIST.some((f) => f.id === spec.font);
+  if (!knownFont) spec.font = FONT_LIST[0].id;
   showDialog({
     title: editing ? 'Edit text' : 'Text',
     okText: 'OK',
     fields: [
       { key: 'text', label: 'Text', type: 'textarea', value: spec.text },
       { key: 'font', label: 'Font', type: 'select', value: spec.font, options: fonts },
+      { key: 'loadfont', label: '', type: 'button', text: 'Load font file…', onClick: (box) => void loadIntoDialog(box) },
       { key: 'bold', label: 'Bold', type: 'check', value: spec.bold },
       { key: 'height', label: 'Letter height (mm)', type: 'number', value: Math.round(spec.height * 10) / 10, min: 3, max: 100, step: 0.5 },
       { key: 'align', label: 'Alignment', type: 'select', value: spec.align, options: [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']] },
@@ -490,7 +550,12 @@ export function openTextDialog(at?: { x: number; y: number }): void {
       if (next.text.trim()) generateText(obj, next);
       emit('structure');
       recomputeNow();
-      setNote('note', next.height < 6 && !v.outline ? 'Letters under about 6 mm are hard to fill neatly. Try a larger height, a bold font or "Outline only".' : next.height > HOOP.height ? 'Text is taller than the hoop.' : '');
+      const miss = next.text.trim() ? missingGlyphs(next.text, getFont(next.font, next.bold)) : [];
+      const notes: string[] = [];
+      if (miss.length) notes.push(`This font has no letters for: ${miss.join(' ')}`);
+      if (next.height < 6 && !v.outline) notes.push('Letters under about 6 mm are hard to fill neatly. Try a larger height, a bold font or "Outline only".');
+      if (next.height > HOOP.height) notes.push('Text is taller than the hoop.');
+      setNote('note', notes.join(' '));
     },
     onOk: (v) => {
       if (!String(v.text).trim()) {
@@ -501,6 +566,15 @@ export function openTextDialog(at?: { x: number; y: number }): void {
     },
     onCancel: () => undo(),
   });
+}
+
+async function loadIntoDialog(box: HTMLElement): Promise<void> {
+  const r = await pickFontFile();
+  if (!r) return;
+  const sel = box.querySelector('[data-key="font"]') as HTMLSelectElement;
+  if (![...sel.options].some((o) => o.value === r.id)) sel.add(new Option(`${r.name} (loaded)`, r.id));
+  sel.value = r.id;
+  sel.dispatchEvent(new Event('input'));
 }
 
 // ------------------------------------------------------------ help

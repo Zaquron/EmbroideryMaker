@@ -1,6 +1,7 @@
 import { generateFill } from './fill';
 import { routeAlongOutline, routeGrid, routeInside, routeViaOutline } from './route';
 import { generateRun, generateSatin, satinUnderlay } from './satin';
+import { pathLength } from './geometry';
 import { dist } from './geometry';
 import type { Cmd, Design, EmbObject, Path, Pt, StitchResult, Thread } from './types';
 
@@ -62,6 +63,46 @@ export function objectRuns(obj: EmbObject, paths: Path[]): Pt[][] {
   return runs.filter((r) => r.length >= 2);
 }
 
+/** Does this object get an outline stitched around its fill? */
+export const hasOutline = (obj: EmbObject): boolean => obj.type === 'fill' && obj.params.outline !== false;
+
+/**
+ * Outline stitching for a fill: every contour (outer edge and holes) once, starting at the point
+ * nearest to `from`, nearest contour first, so the needle does not travel far between them.
+ */
+export function outlineRuns(obj: EmbObject, paths: Path[], from: Pt): Pt[][] {
+  const p = obj.params;
+  const rings = paths.filter((q) => q.pts.length >= 3 && pathLength(q.pts, true) >= 3);
+  const out: Pt[][] = [];
+  let cur = from;
+  while (rings.length) {
+    let bi = 0;
+    let bk = 0;
+    let bd = Infinity;
+    rings.forEach((r, i) =>
+      r.pts.forEach((q, k) => {
+        const d = dist(q, cur);
+        if (d < bd) {
+          bd = d;
+          bi = i;
+          bk = k;
+        }
+      }),
+    );
+    const r = rings.splice(bi, 1)[0];
+    const rot = [...r.pts.slice(bk), ...r.pts.slice(0, bk)];
+    const run =
+      p.outlineType === 'satin'
+        ? generateSatin({ pts: rot, closed: true }, p.outlineWidth ?? 1.2, 0.35, 0)
+        : generateRun({ pts: rot, closed: true }, 2.5);
+    if (run.length >= 2) {
+      out.push(run);
+      cur = run[run.length - 1];
+    }
+  }
+  return out;
+}
+
 /** Turn the whole design into a flat list of machine commands (mm, y down, hoop-centre origin). */
 export function buildStitches(design: Design): StitchResult {
   const cmds: Cmd[] = [];
@@ -114,46 +155,58 @@ export function buildStitches(design: Design): StitchResult {
   for (const obj of design.objects) {
     if (!obj.enabled) continue;
     const paths = transformPaths(obj.paths, design.scale, design.offset.x, design.offset.y);
-    const runs = objectRuns(obj, paths);
-    if (!runs.length) continue;
-
-    const newThread = thread < 0 || threads[thread].color.toLowerCase() !== obj.color.toLowerCase();
-    if (newThread) {
-      if (thread >= 0) {
-        lockOut(obj.id);
-        threads.push({ color: obj.color, name: colorName(obj.color) });
-        thread = threads.length - 1;
-        cmds.push({ kind: 'color', x: cx, y: cy, thread, obj: obj.id });
-        lastWasStitch = false;
-      } else {
-        threads.push({ color: obj.color, name: colorName(obj.color) });
-        thread = 0;
-      }
+    const parts: { color: string; runs: (from: Pt) => Pt[][]; route: boolean; outline: boolean }[] = [
+      { color: obj.color, runs: () => objectRuns(obj, paths), route: obj.type === 'fill', outline: false },
+    ];
+    if (hasOutline(obj)) {
+      parts.push({ color: obj.params.outlineColor || obj.color, runs: (from) => outlineRuns(obj, paths, from), route: false, outline: true });
     }
 
-    runs.forEach((run, i) => {
-      const start = run[0];
-      const gap = dist({ x: cx, y: cy }, start);
-      const sameObjectFollow = started && !(newThread && i === 0) && lastWasStitch;
-      const connect = sameObjectFollow && gap <= TRAVEL_MAX;
-      // inside one filled shape, walk along its outline instead of jumping across holes/gaps
-      const here = { x: cx, y: cy };
-      const route =
-        !connect && sameObjectFollow && obj.type === 'fill'
-          ? (routeInside(paths, here, start, obj.params.fillRule) ?? routeGrid(paths, here, start, obj.params.fillRule) ?? routeAlongOutline(paths, here, start) ?? routeViaOutline(paths, here, start, obj.params.fillRule))
-          : null;
-      if (connect) {
-        move('stitch', start.x, start.y, obj.id);
-      } else if (route) {
-        for (const q of route) move('stitch', q.x, q.y, obj.id);
-      } else {
-        lockOut(obj.id);
-        move('jump', start.x, start.y, obj.id);
-        lockIn(run[1], obj.id);
+    for (const part of parts) {
+      const runs = part.runs({ x: cx, y: cy });
+      if (!runs.length) continue;
+
+      const newThread = thread < 0 || threads[thread].color.toLowerCase() !== part.color.toLowerCase();
+      if (newThread) {
+        if (thread >= 0) {
+          lockOut(obj.id);
+          threads.push({ color: part.color, name: colorName(part.color) });
+          thread = threads.length - 1;
+          cmds.push({ kind: 'color', x: cx, y: cy, thread, obj: obj.id });
+          lastWasStitch = false;
+        } else {
+          threads.push({ color: part.color, name: colorName(part.color) });
+          thread = 0;
+        }
       }
-      started = true;
-      for (let k = 1; k < run.length; k++) move('stitch', run[k].x, run[k].y, obj.id);
-    });
+
+      runs.forEach((run, i) => {
+        const start = run[0];
+        const gap = dist({ x: cx, y: cy }, start);
+        const sameObjectFollow = started && !(newThread && i === 0) && lastWasStitch;
+        const connect = sameObjectFollow && gap <= TRAVEL_MAX;
+        // inside one filled shape, travel through the solid area instead of jumping across holes/gaps
+        const here = { x: cx, y: cy };
+        const rule = obj.params.fillRule;
+        const route =
+          !connect && sameObjectFollow && part.route
+            ? (routeInside(paths, here, start, rule) ?? routeGrid(paths, here, start, rule) ?? routeAlongOutline(paths, here, start) ?? routeViaOutline(paths, here, start, rule))
+            : !connect && sameObjectFollow && part.outline && !obj.params.outlineColor
+              ? routeGrid(paths, here, start, rule, 40) // same-colour outline: hop through the fill (barely visible) instead of a loose thread
+              : null;
+        if (connect) {
+          move('stitch', start.x, start.y, obj.id);
+        } else if (route) {
+          for (const q of route) move('stitch', q.x, q.y, obj.id);
+        } else {
+          lockOut(obj.id);
+          move('jump', start.x, start.y, obj.id);
+          lockIn(run[1], obj.id);
+        }
+        started = true;
+        for (let k = 1; k < run.length; k++) move('stitch', run[k].x, run[k].y, obj.id);
+      });
+    }
   }
   lockOut(-1);
 

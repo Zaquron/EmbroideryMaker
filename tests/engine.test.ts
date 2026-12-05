@@ -206,6 +206,7 @@ describe('thin curved shapes (crescent logo)', () => {
   it('does not walk around the outline to connect fill pieces', async () => {
     const { readFileSync } = await import('node:fs');
     const { design } = JSON.parse(readFileSync('tests/fixtures/logo-design.json', 'utf8')) as { design: Design };
+    for (const o of design.objects) o.params.outline = false; // outline stitching is tested separately
     const res = buildStitches(design);
     let off = 0;
     let px = 0;
@@ -224,5 +225,42 @@ describe('thin curved shapes (crescent logo)', () => {
     // before the fix about 1900 mm of the stitching ran along the edges; now only short links and hops remain
     expect(off).toBeLessThan(800);
     expect(res.jumpCount).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('fill outline', () => {
+  const square = (s: number) => ({
+    closed: true,
+    pts: [{ x: -s / 2, y: -s / 2 }, { x: s / 2, y: -s / 2 }, { x: s / 2, y: s / 2 }, { x: -s / 2, y: s / 2 }],
+  });
+  const mk = (outline: boolean, extra: Partial<import('../src/core/types').Params> = {}, paths = [square(20)]): Design => ({
+    scale: 1,
+    offset: { x: 0, y: 0 },
+    objects: [{ id: 1, name: 'sq', color: '#ff0000', type: 'fill', enabled: true, paths, params: { ...defaultParams('fill'), outline, ...extra } }],
+  });
+  it('is on by default and adds stitches along every edge point', () => {
+    expect(defaultParams('fill').outline).toBe(true);
+    const a = buildStitches(mk(false));
+    const b = buildStitches(mk(true));
+    expect(b.stitchCount).toBeGreaterThan(a.stitchCount + 20);
+    // the last stitches run along the border of the square
+    const tail = b.cmds.filter((c) => c.kind === 'stitch').slice(-40);
+    const onEdge = tail.filter((c) => Math.abs(Math.max(Math.abs(c.x), Math.abs(c.y)) - 10) < 0.05).length;
+    expect(onEdge).toBeGreaterThan(25);
+    expect(b.threads.length).toBe(1);
+  });
+  it('outlines the hole of a ring too and stays free of long jumps', () => {
+    const hole = { closed: true, pts: square(8).pts.slice().reverse() };
+    const res = buildStitches(mk(true, { fillRule: 'nonzero' }, [square(20), hole]));
+    const tail = res.cmds.filter((c) => c.kind === 'stitch');
+    const nearHole = tail.filter((c) => Math.abs(Math.max(Math.abs(c.x), Math.abs(c.y)) - 4) < 0.05).length;
+    expect(nearHole).toBeGreaterThan(8);
+    expect(res.jumpCount).toBeLessThanOrEqual(1);
+  });
+  it('can use a different thread colour and a satin border', () => {
+    const d = mk(true, { outlineColor: '#000000', outlineType: 'satin', outlineWidth: 1.5 });
+    const res = buildStitches(d);
+    expect(res.threads.map((t) => t.color)).toEqual(['#ff0000', '#000000']);
+    expect(res.cmds.filter((c) => c.kind === 'color').length).toBe(1);
   });
 });
