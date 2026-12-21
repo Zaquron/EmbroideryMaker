@@ -118,3 +118,7 @@ samples/sample.svg
 * Text and shapes are filled or outlined only (no satin text, no per-letter colours).
 * No manual point-by-point digitizing of stitches, no import of existing .EXP files, no appliqué.
 * Satin columns wider than 7 mm are not reliable on the machine.
+
+## Licence
+
+MIT, see `LICENSE`. Provided as is, without any warranty or liability. Third-party components: `THIRD-PARTY.md`.
