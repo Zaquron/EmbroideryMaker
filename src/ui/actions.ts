@@ -16,6 +16,7 @@ import {
   serializeProject, state, undo,
 } from '../state';
 import { closeDialog, showDialog, showInfo } from './dialog';
+import { t } from '../i18n';
 
 export function flash(text: string): void {
   state.messages = [text];
@@ -41,7 +42,7 @@ const hasObjects = (): boolean => state.design.objects.length > 0;
 
 // ------------------------------------------------------------ files
 export function newDesign(): void {
-  if (hasObjects() && !confirm('Start a new design? Unsaved changes are lost.')) return;
+  if (hasObjects() && !confirm(t('Start a new design? Unsaved changes are lost.'))) return;
   clearHistory();
   state.design = { objects: [], scale: 1, offset: { x: 0, y: 0 } };
   state.baseW = 0;
@@ -123,9 +124,9 @@ function download(name: string, data: BlobPart, type: string): void {
 }
 
 export function saveProject(): void {
-  if (!hasObjects()) return alert('There is nothing to save yet.');
+  if (!hasObjects()) return alert(t('There is nothing to save yet.'));
   download(`${sanitizeName(state.name)}.embproj`, serializeProject(), 'application/json');
-  flash('Project saved (editable file, not for the machine).');
+  flash(t('Project saved (editable file, not for the machine).'));
 }
 
 function outsideHoop(): boolean {
@@ -135,10 +136,10 @@ function outsideHoop(): boolean {
 
 function exportable(): boolean {
   if (!state.result.stitchCount) {
-    alert('There are no stitches to export.');
+    alert(t('There are no stitches to export.'));
     return false;
   }
-  if (outsideHoop()) return confirm(`The design is larger than the ${HOOP.width} × ${HOOP.height} mm hoop or sticks out of it. Export anyway?`);
+  if (outsideHoop()) return confirm(t('The design is larger than the {0} × {1} mm hoop or sticks out of it. Export anyway?', HOOP.width, HOOP.height));
   return true;
 }
 
@@ -146,14 +147,14 @@ export function exportZip(): void {
   if (!exportable()) return;
   const files = machineFiles(state.result, state.name).map((f) => ({ ...f, name: `EmbF5/${f.name}` }));
   download(`${sanitizeName(state.name)}-EmbF5.zip`, makeZip(files) as BlobPart, 'application/zip');
-  flash('ZIP downloaded. Unzip it and copy the EmbF5 folder contents to the USB stick.');
+  flash(t('ZIP downloaded. Unzip it and copy the EmbF5 folder contents to the USB stick.'));
 }
 
 export async function exportUsb(): Promise<void> {
   if (!exportable()) return;
   const w = window as unknown as { showDirectoryPicker?: (o: object) => Promise<any> };
   if (!w.showDirectoryPicker) {
-    alert('This browser cannot write to folders directly. Use Chrome or Edge, or use "Download ZIP".');
+    alert(t('This browser cannot write to folders directly. Use Chrome or Edge, or use "Download ZIP".'));
     return;
   }
   try {
@@ -165,10 +166,10 @@ export async function exportUsb(): Promise<void> {
       await out.write(f.data);
       await out.close();
     }
-    flash(`Saved ${sanitizeName(state.name)}.EXP / .inf / .bmp to ${dir.name === 'EmbF5' ? 'EmbF5' : dir.name + '/EmbF5'}.`);
+    flash(t('Saved {0}.EXP / .inf / .bmp to {1}.', sanitizeName(state.name), dir.name === 'EmbF5' ? 'EmbF5' : dir.name + '/EmbF5'));
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') return;
-    alert('Could not write the files: ' + (e instanceof Error ? e.message : String(e)) + '\n\nIf the browser refuses the whole USB drive, pick the EmbF5 folder on the stick instead, or use "Download ZIP".');
+    alert(t('Could not write the files: {0}', e instanceof Error ? e.message : String(e)) + '\n\n' + t('If the browser refuses the whole USB drive, pick the EmbF5 folder on the stick instead, or use "Download ZIP".'));
   }
 }
 
@@ -188,7 +189,7 @@ export { undo, redo, canUndo, canRedo };
 
 export function deleteSelected(): void {
   if (state.selectAll) {
-    if (!hasObjects() || !confirm('Delete all objects?')) return;
+    if (!hasObjects() || !confirm(t('Delete all objects?'))) return;
     checkpoint();
     state.design.objects = [];
     state.selectedId = null;
@@ -333,8 +334,8 @@ export function mergeColours(): void {
   recomputeNow();
   flash(
     saved > 0
-      ? `Colour merge: ${saved} thread change${saved === 1 ? '' : 's'} saved (${before} → ${before - saved}). Objects that overlap kept their order.`
-      : 'Nothing to merge: objects of the same colour overlap other colours in between, or are already together.',
+      ? t('Colour merge: {0} thread change(s) saved ({1} → {2}). Objects that overlap kept their order.', saved, before, before - saved)
+      : t('Nothing to merge: objects of the same colour overlap other colours in between, or are already together.'),
   );
 }
 
@@ -353,7 +354,7 @@ export function mergeSimilarDialog(): void {
       const saved = mergeColorOrder(state.design);
       emit('structure');
       recomputeNow();
-      flash(n || saved ? `${n} object${n === 1 ? '' : 's'} recoloured, ${saved} thread change${saved === 1 ? '' : 's'} saved. Now ${state.result.threads.length} thread colour${state.result.threads.length === 1 ? '' : 's'}.` : 'No similar colours found.');
+      flash(n || saved ? t('{0} object(s) recoloured, {1} thread change(s) saved. Now {2} thread colour(s).', n, saved, state.result.threads.length) : t('No similar colours found.'));
     },
   });
 }
@@ -416,7 +417,7 @@ export function addShape(kind: 'rect' | 'ellipse' | 'polygon', x0: number, y0: n
     : polygonPath((a + c) / 2, (b + d) / 2, (c - a) / 2, (d - b) / 2, state.draw.sides, state.draw.star);
   const label = kind === 'rect' ? 'Rectangle' : kind === 'ellipse' ? 'Ellipse' : state.draw.star ? 'Star' : 'Polygon';
   const first = !hasObjects();
-  addObject(`${label} ${nextId(state.design)}`, [path], shapeType(true), state.draw.color, true);
+  addObject(`${t(label)} ${nextId(state.design)}`, [path], shapeType(true), state.draw.color, true);
   if (first) state.design.offset = { x: 0, y: 0 };
   commit();
   state.tool = 'select';
@@ -426,7 +427,7 @@ export function addShape(kind: 'rect' | 'ellipse' | 'polygon', x0: number, y0: n
 export function addPolyline(points: { x: number; y: number }[], closed: boolean): void {
   if (points.length < 2 || (closed && points.length < 3)) return;
   checkpoint();
-  addObject(`${closed ? 'Shape' : 'Line'} ${nextId(state.design)}`, [{ closed, pts: points }], shapeType(closed), state.draw.color, true);
+  addObject(`${t(closed ? 'Shape' : 'Line')} ${nextId(state.design)}`, [{ closed, pts: points }], shapeType(closed), state.draw.color, true);
   commit();
   state.tool = 'select';
   emit('view');
@@ -459,7 +460,7 @@ export function pickFontFile(): Promise<{ id: string; name: string } | null> {
         const data = await f.arrayBuffer();
         const r = addUserFont(data, f.name);
         const stored = await persistFont(r.id, r.name, data);
-        flash(stored ? `Font "${r.name}" added and stored permanently in this browser.` : `Font "${r.name}" added, but the browser refused permanent storage: it is only available until you close the page (it is still saved inside projects that use it).`);
+        flash(stored ? t('Font "{0}" added and stored permanently in this browser.', r.name) : t('Font "{0}" added, but the browser refused permanent storage: it is only available until you close the page (it is still saved inside projects that use it).', r.name));
         resolve(r);
       } catch (e) {
         alert(e instanceof Error ? e.message : String(e));
@@ -475,8 +476,8 @@ export const loadFontFile = (): void => void pickFontFile();
 export function manageFontsDialog(): void {
   const list = userFontList();
   const html = list.length
-    ? '<p>Fonts you loaded are stored permanently in this browser.</p><ul class="fontlist"></ul>'
-    : '<p>No fonts loaded yet. Use <b>Insert → Load font file…</b> (.ttf, .otf or .woff).</p>';
+    ? `<p>${t('Fonts you loaded are stored permanently in this browser.')}</p><ul class="fontlist"></ul>`
+    : `<p>${t('No fonts loaded yet. Use <b>Insert → Load font file…</b> (.ttf, .otf or .woff).')}</p>`;
   showInfo('Loaded fonts', html);
   const ul = document.querySelector('.dialog .fontlist');
   if (!ul) return;
@@ -485,11 +486,11 @@ export function manageFontsDialog(): void {
     const span = document.createElement('span');
     span.textContent = f.user!.name;
     const used = state.design.objects.filter((o) => o.text?.font === f.id).length;
-    if (used) span.textContent += ` (used by ${used} text object${used === 1 ? '' : 's'})`;
+    if (used) span.textContent += ' ' + t('(used by {0} text object(s))', used);
     const b = document.createElement('button');
-    b.textContent = 'Remove';
+    b.textContent = t('Remove');
     b.addEventListener('click', async () => {
-      if (used && !confirm('This font is used by text in the current design. The text stays as it is, but editing it will switch to another font. Remove anyway?')) return;
+      if (used && !confirm(t('This font is used by text in the current design. The text stays as it is, but editing it will switch to another font. Remove anyway?'))) return;
       removeUserFont(f.id);
       await forgetFont(f.id);
       manageFontsDialog();
@@ -502,7 +503,7 @@ export function manageFontsDialog(): void {
 export function openTextDialog(at?: { x: number; y: number }): void {
   const editing = at ? undefined : selObj()?.text ? selObj() : undefined;
   if (!at && !editing) {
-    flash('Select a text object first, or pick the Text tool and click in the hoop.');
+    flash(t('Select a text object first, or pick the Text tool and click in the hoop.'));
     return;
   }
   checkpoint();
@@ -542,19 +543,19 @@ export function openTextDialog(at?: { x: number; y: number }): void {
         letterSpacing: Number(v.letterSpacing), lineSpacing: Number(v.lineSpacing), bend: Number(v.bend),
       };
       obj.color = String(v.color);
-      const t: StitchType = v.outline ? 'run' : 'fill';
-      if (obj.type !== t) {
-        obj.type = t;
-        obj.params = { ...defaultParams(t), fillRule: 'nonzero' };
+      const st: StitchType = v.outline ? 'run' : 'fill';
+      if (obj.type !== st) {
+        obj.type = st;
+        obj.params = { ...defaultParams(st), fillRule: 'nonzero' };
       }
       if (next.text.trim()) generateText(obj, next);
       emit('structure');
       recomputeNow();
       const miss = next.text.trim() ? missingGlyphs(next.text, getFont(next.font, next.bold)) : [];
       const notes: string[] = [];
-      if (miss.length) notes.push(`This font has no letters for: ${miss.join(' ')}`);
-      if (next.height < 6 && !v.outline) notes.push('Letters under about 6 mm are hard to fill neatly. Try a larger height, a bold font or "Outline only".');
-      if (next.height > HOOP.height) notes.push('Text is taller than the hoop.');
+      if (miss.length) notes.push(t('This font has no letters for: {0}', miss.join(' ')));
+      if (next.height < 6 && !v.outline) notes.push(t('Letters under about 6 mm are hard to fill neatly. Try a larger height, a bold font or "Outline only".'));
+      if (next.height > HOOP.height) notes.push(t('Text is taller than the hoop.'));
       setNote('note', notes.join(' '));
     },
     onOk: (v) => {
@@ -579,28 +580,35 @@ async function loadIntoDialog(box: HTMLElement): Promise<void> {
 
 // ------------------------------------------------------------ help
 export function showGuide(): void {
-  showInfo('Quick guide', `
-    <p><b>Make a design:</b> File → Open SVG (or drop a file onto the window), or draw with the tools on the left:
-    rectangle, ellipse, polygon/star, line/shape, text.</p>
-    <p><b>Move:</b> drag an object. Ctrl+A then drag moves everything. Arrow keys nudge (Shift = 5 mm). Right-drag or Shift-drag pans, the wheel zooms.</p>
-    <p><b>Line / shape tool:</b> click points; double-click or Enter ends a line; click on the first point to close a filled shape; Esc cancels.</p>
-    <p><b>Colours:</b> Design → Merge same colours reorders objects so every thread colour is stitched once, but never changes the order of objects that overlap. “Merge similar colours” unifies near-identical shades first.</p>
-    <p><b>Output:</b> File → Save to USB… writes NAME.EXP, .inf and .bmp into the EmbF5 folder.</p>`);
+  showInfo(
+    'Quick guide',
+    [
+      '<b>Make a design:</b> File → Open SVG (or drop a file onto the window), or draw with the tools on the left: rectangle, ellipse, polygon/star, line/shape, text.',
+      '<b>Move:</b> drag an object. Ctrl+A then drag moves everything. Arrow keys nudge (Shift = 5 mm). Right-drag or Shift-drag pans, the wheel zooms.',
+      '<b>Line / shape tool:</b> click points; double-click or Enter ends a line; click on the first point to close a filled shape; Esc cancels.',
+      '<b>Colours:</b> Design → Merge same colours reorders objects so every thread colour is stitched once, but never changes the order of objects that overlap. “Merge similar colours” unifies near-identical shades first.',
+      '<b>Output:</b> File → Save to USB… writes NAME.EXP, .inf and .bmp into the EmbF5 folder.',
+    ]
+      .map((x) => `<p>${t(x)}</p>`)
+      .join(''),
+  );
 }
 
 export function showShortcuts(): void {
-  showInfo('Keyboard shortcuts', `<table class="keys">
-    <tr><td>Ctrl+O</td><td>Open SVG</td></tr><tr><td>Ctrl+S</td><td>Save project</td></tr>
-    <tr><td>Ctrl+E</td><td>Save to USB</td></tr><tr><td>Ctrl+Z / Ctrl+Y</td><td>Undo / redo</td></tr>
-    <tr><td>Ctrl+D</td><td>Duplicate</td></tr><tr><td>Ctrl+A</td><td>Select all</td></tr>
-    <tr><td>Delete</td><td>Delete object</td></tr><tr><td>Arrows</td><td>Move (Shift = 5 mm)</td></tr>
-    <tr><td>V R E P L T</td><td>Select, rectangle, ellipse, polygon, line, text tool</td></tr>
-    <tr><td>F</td><td>Fit hoop in view</td></tr><tr><td>Space</td><td>Play / pause preview</td></tr></table>`);
+  const rows: [string, string][] = [
+    ['Ctrl+O', 'Open SVG'], ['Ctrl+S', 'Save project'], ['Ctrl+E', 'Save to USB'], ['Ctrl+Z / Ctrl+Y', 'Undo / redo'],
+    ['Ctrl+D', 'Duplicate'], ['Ctrl+A', 'Select all'], ['Delete', 'Delete object'], ['Arrows', 'Move (Shift = 5 mm)'],
+    ['V R E P L T', 'Select, rectangle, ellipse, polygon, line, text tool'], ['F', 'Fit hoop in view'], ['Space', 'Play / pause preview'],
+  ];
+  showInfo('Keyboard shortcuts', `<table class="keys">${rows.map(([k, d]) => `<tr><td>${k}</td><td>${t(d)}</td></tr>`).join('')}</table>`);
 }
 
 export function showAbout(): void {
-  showInfo('About', `<p><b>Embroidery Maker</b> for the bernette Chicago 7.<br>Works offline. Writes .EXP + .inf + .bmp for the machine's USB port.</p>
-    <p>Fonts: Roboto, Roboto Slab, Oswald, Playfair Display, Pacifico, Lobster (SIL Open Font License).</p>`);
+  showInfo(
+    'About',
+    `<p>${t("<b>Embroidery Maker</b> for the bernette Chicago 7.<br>Works offline. Writes .EXP + .inf + .bmp for the machine's USB port.")}</p>` +
+      `<p>${t('Fonts: Roboto, Roboto Slab, Oswald, Playfair Display, Pacifico, Lobster (SIL Open Font License).')}</p>`,
+  );
 }
 
 export { closeDialog };

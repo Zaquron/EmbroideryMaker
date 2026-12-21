@@ -1,6 +1,7 @@
 import type { EmbObject, Params, StitchType } from '../core/types';
 import { checkpoint, recomputeNow, recomputeSoon, selected, state, subscribe } from '../state';
 import { deleteSelected, duplicateSelected, moveInOrder, openTextDialog, selectObject, selectedBox, setSelectedBox, setSelectedType } from './actions';
+import { t } from '../i18n';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -15,7 +16,7 @@ export function initPanels(): void {
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = o.enabled;
-      cb.title = 'Include in the embroidery';
+      cb.title = t('Include in the embroidery');
       cb.addEventListener('click', (e) => e.stopPropagation());
       cb.addEventListener('change', () => {
         checkpoint();
@@ -32,7 +33,7 @@ export function initPanels(): void {
       nm.title = o.name;
       const tp = document.createElement('span');
       tp.className = 'tp';
-      tp.textContent = o.type;
+      tp.textContent = t(o.type === 'fill' ? 'Fill' : o.type === 'satin' ? 'Satin' : 'Run');
       li.append(cb, sw, nm, tp);
       li.addEventListener('click', () => selectObject(o.id));
       li.addEventListener('dblclick', () => {
@@ -48,7 +49,7 @@ export function initPanels(): void {
     const o = selected();
     box.replaceChildren();
     if (!o) {
-      box.innerHTML = '<p class="muted">Select an object in the list or click it in the hoop.</p>';
+      box.innerHTML = `<p class="muted">${t('Select an object in the list or click it in the hoop.')}</p>`;
       return;
     }
     const set = (patch: Partial<Params>) => {
@@ -85,7 +86,7 @@ export function initPanels(): void {
       };
       const hdr = document.createElement('h3');
       hdr.className = 'sub';
-      hdr.textContent = 'Position & size (mm)';
+      hdr.textContent = t('Position & size (mm)');
       box.append(
         hdr,
         numRow('Centre X', f((b.x0 + b.x1) / 2), 0.5, -500, 500, (v) => apply({ x: v })),
@@ -95,12 +96,12 @@ export function initPanels(): void {
       );
       const st = document.createElement('h3');
       st.className = 'sub';
-      st.textContent = 'Stitching';
+      st.textContent = t('Stitching');
       box.append(st);
     }
     if (o.text) {
       const eb = document.createElement('button');
-      eb.textContent = 'Edit text…';
+      eb.textContent = t('Edit text…');
       eb.addEventListener('click', () => openTextDialog());
       box.append(eb);
     }
@@ -145,12 +146,13 @@ export function initPanels(): void {
     }
     const hint = document.createElement('p');
     hint.className = 'hint';
-    hint.textContent =
+    hint.textContent = t(
       o.type === 'fill'
         ? 'Lower row spacing = denser. Underlay stabilises the fabric under the fill.'
         : o.type === 'satin'
           ? 'Satin columns above 7 mm are not reliable on the machine.'
-          : 'Good for thin outlines and details.';
+          : 'Good for thin outlines and details.',
+    );
     box.append(hint);
   };
 
@@ -180,7 +182,7 @@ function row(label: string, control: HTMLElement): HTMLElement {
   const r = document.createElement('div');
   r.className = 'row';
   const l = document.createElement('label');
-  l.textContent = label;
+  l.textContent = t(label);
   r.append(l, control);
   return r;
 }
@@ -225,10 +227,10 @@ function checkRow(label: string, value: boolean, on: (v: boolean) => void): HTML
 
 function selectRow(label: string, value: string, opts: [string, string][], on: (v: string) => void): HTMLElement {
   const s = document.createElement('select');
-  for (const [v, t] of opts) {
+  for (const [v, text] of opts) {
     const o = document.createElement('option');
     o.value = v;
-    o.textContent = t;
+    o.textContent = t(text);
     s.append(o);
   }
   s.value = value;

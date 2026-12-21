@@ -6,84 +6,84 @@
   <title>Embroidery Maker for bernette Chicago 7</title>
 </head>
 <body>
-  <nav id="menubar"></nav>
+  <div id="topbar"><nav id="menubar"></nav><label id="langbox" title="Language"><span aria-hidden="true">🌐</span> <select id="lang"></select></label></div>
   <header id="toolbar">
     <div class="group">
-      <button id="btn-open" title="Open an SVG drawing (Ctrl+O)">Open SVG…</button>
-      <button id="btn-undo" title="Undo (Ctrl+Z)">↶</button>
-      <button id="btn-redo" title="Redo (Ctrl+Y)">↷</button>
+      <button id="btn-open" data-i18n-title="Open an SVG drawing (Ctrl+O)" data-i18n="Open SVG…">Open SVG…</button>
+      <button id="btn-undo" data-i18n-title="Undo (Ctrl+Z)">↶</button>
+      <button id="btn-redo" data-i18n-title="Redo (Ctrl+Y)">↷</button>
       <input type="file" id="file" accept=".svg,image/svg+xml" hidden />
     </div>
     <div class="group">
-      <label>Hoop <select id="hoop" title="Hoop / embroidery area"></select></label>
+      <label><span data-i18n="Hoop">Hoop</span> <select id="hoop" data-i18n-title="Hoop / embroidery area"></select></label>
     </div>
     <div class="group">
-      <label>Size
+      <label><span data-i18n="Size">Size</span>
         <input id="w" type="number" step="0.1" min="1" /> ×
         <input id="h" type="number" step="0.1" min="1" /> mm
       </label>
     </div>
     <div class="group">
-      <label>Position X <input id="x" type="number" step="0.5" /> Y <input id="y" type="number" step="0.5" /> mm</label>
-      <button id="btn-center">Center</button>
-      <button id="btn-fit">Fit to hoop</button>
+      <label><span data-i18n="Position">Position</span> X <input id="x" type="number" step="0.5" /> Y <input id="y" type="number" step="0.5" /> mm</label>
+      <button id="btn-center" data-i18n="Centre">Centre</button>
+      <button id="btn-fit" data-i18n="Fit to hoop">Fit to hoop</button>
     </div>
     <div class="spacer"></div>
     <div class="group">
-      <label>File name <input id="name" maxlength="16" value="DESIGN1" /></label>
-      <button id="btn-usb" class="primary" title="Writes NAME.EXP, .inf and .bmp into the EmbF5 folder. Pick the USB stick, or the EmbF5 folder on it (Chrome / Edge).">Save to USB…</button>
-      <button id="btn-zip" title="Download a ZIP containing the EmbF5 folder">Download ZIP</button>
+      <label><span data-i18n="File name">File name</span> <input id="name" maxlength="16" value="DESIGN1" /></label>
+      <button id="btn-usb" class="primary" data-i18n-title="Writes NAME.EXP, .inf and .bmp into the EmbF5 folder. Pick the USB stick, or the EmbF5 folder on it (Chrome / Edge)." data-i18n="Save to USB…">Save to USB…</button>
+      <button id="btn-zip" data-i18n-title="Download a ZIP containing the EmbF5 folder" data-i18n="Download ZIP">Download ZIP</button>
     </div>
   </header>
 
   <main>
     <div id="toolbox">
-      <button data-tool="select" title="Select / move (V)">⬉</button>
-      <button data-tool="rect" title="Rectangle (R)">▭</button>
-      <button data-tool="ellipse" title="Ellipse (E)">◯</button>
-      <button data-tool="polygon" title="Polygon / star (P)">⬡</button>
-      <button data-tool="draw" title="Line / free shape (L)">✎</button>
-      <button data-tool="text" title="Text (T)">T</button>
+      <button data-tool="select" data-i18n-title="Select / move (V)">⬉</button>
+      <button data-tool="rect" data-i18n-title="Rectangle (R)">▭</button>
+      <button data-tool="ellipse" data-i18n-title="Ellipse (E)">◯</button>
+      <button data-tool="polygon" data-i18n-title="Polygon / star (P)">⬡</button>
+      <button data-tool="draw" data-i18n-title="Line / free shape (L)">✎</button>
+      <button data-tool="text" data-i18n-title="Text (T)">T</button>
       <div class="tsep"></div>
-      <label class="tcol" title="Colour for new shapes and text"><input type="color" id="draw-color" value="#1565c0" /></label>
-      <select id="draw-type" title="How new shapes are stitched">
-        <option value="fill">Fill</option>
-        <option value="run">Outline</option>
-        <option value="satin">Satin</option>
+      <label class="tcol" data-i18n-title="Colour for new shapes and text"><input type="color" id="draw-color" value="#1565c0" /></label>
+      <select id="draw-type" data-i18n-title="How new shapes are stitched">
+        <option value="fill" data-i18n="Fill">Fill</option>
+        <option value="run" data-i18n="Outline">Outline</option>
+        <option value="satin" data-i18n="Satin">Satin</option>
       </select>
     </div>
     <section id="stage">
       <canvas id="cv"></canvas>
       <div id="stage-tools">
-        <button id="btn-fitview" title="Zoom to the hoop">Fit view</button>
-        <label><input type="checkbox" id="chk-jumps" /> show jumps</label>
+        <button id="btn-fitview" data-i18n-title="Zoom to the hoop" data-i18n="Fit view">Fit view</button>
+        <label><input type="checkbox" id="chk-jumps" /> <span data-i18n="show jumps">show jumps</span></label>
       </div>
-      <div id="drop-hint">Drop an SVG file here<br /><small>or click “Open SVG…” / “Sample”</small></div>
+      <div id="drop-hint"><span data-i18n="Drop an SVG file here">Drop an SVG file here</span><br /><small data-i18n="or use File → Open SVG…">or use File → Open SVG…</small></div>
     </section>
 
     <aside id="side">
-      <h2>Objects <small>(stitched top to bottom)</small></h2>
+      <h2><span data-i18n="Objects">Objects</span> <small data-i18n="(stitched top to bottom)">(stitched top to bottom)</small></h2>
       <ul id="objlist"></ul>
       <div id="listtools">
-        <button id="btn-up" title="Stitch earlier">▲ Up</button>
-        <button id="btn-down" title="Stitch later">▼ Down</button>
-        <button id="btn-dup" title="Duplicate (Ctrl+D)">Duplicate</button>
-        <button id="btn-del">Delete</button>
+        <button id="btn-up" data-i18n-title="Stitch earlier" data-i18n="▲ Up">▲ Up</button>
+        <button id="btn-down" data-i18n-title="Stitch later" data-i18n="▼ Down">▼ Down</button>
+        <button id="btn-dup" data-i18n-title="Duplicate (Ctrl+D)" data-i18n="Duplicate">Duplicate</button>
+        <button id="btn-del" data-i18n="Delete">Delete</button>
       </div>
-      <h2>Properties</h2>
-      <div id="props"><p class="muted">Select an object in the list or click it in the hoop.</p></div>
+      <h2 data-i18n="Properties">Properties</h2>
+      <div id="props"><p class="muted" data-i18n="Select an object in the list or click it in the hoop.">Select an object in the list or click it in the hoop.</p></div>
     </aside>
   </main>
 
   <footer>
     <div id="player">
-      <button id="btn-play" title="Play / pause stitch preview">▶</button>
+      <button id="btn-play" data-i18n-title="Play / pause stitch preview (Space)">▶</button>
       <input id="scrub" type="range" min="0" max="0" value="0" />
-      <select id="speed" title="Playback speed">
-        <option value="10">slow</option>
-        <option value="60" selected>normal</option>
-        <option value="300">fast</option>
-        <option value="1500">very fast</option>
+      <select id="speed" data-i18n-title="Playback speed">
+        <option value="10" data-i18n="slow">slow</option>
+        <option value="60" selected data-i18n="normal">normal</option>
+        <option value="300" data-i18n="fast">fast</option>
+        <option value="1500" data-i18n="very fast">very fast</option>
       </select>
       <span id="pinfo"></span>
     </div>

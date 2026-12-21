@@ -64,6 +64,10 @@ attributes, `style` and CSS classes; mm/in/px units; `fill-rule` (non-zero and e
 Not supported: text in the SVG (convert to paths, or use the Text tool), embedded images, `<use>`. Gradients use their first colour.
 CorelDRAW: export as SVG (File → Export).
 
+### Language
+
+The language selector (🌐, top right) switches the whole interface between **Magyar, English and Deutsch**. The choice is remembered; the first time the language follows the browser. All texts live in `src/i18n-dict.ts` (English text = key). `npm test` fails if a new string has no Hungarian or German translation, so add both when you add a label.
+
 ## The Chicago 7 file format (verified on the machine)
 
 * `NAME.EXP` – no header, 0.1 mm units. Stitch = `dx dy` (signed bytes, **+y = up**),

@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 /** Small modal-less dialog helper: a floating panel with labelled form fields. */
 
 export type Field =
@@ -36,7 +38,7 @@ export function showDialog(opt: DialogOptions): HTMLElement {
   box.className = 'dialog';
   box.setAttribute('role', 'dialog');
   const h = document.createElement('h3');
-  h.textContent = opt.title;
+  h.textContent = t(opt.title);
   box.append(h);
 
   const inputs = new Map<string, HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>();
@@ -54,7 +56,7 @@ export function showDialog(opt: DialogOptions): HTMLElement {
     }
     return v;
   };
-  const changed = () => opt.onChange?.(read(), (k, t) => { const n = notes.get(k); if (n) n.textContent = t; });
+  const changed = () => opt.onChange?.(read(), (k, text) => { const n = notes.get(k); if (n) n.textContent = text; });
 
   for (const f of opt.fields) {
     const row = document.createElement('div');
@@ -62,14 +64,14 @@ export function showDialog(opt: DialogOptions): HTMLElement {
     if (f.type === 'note') {
       const p = document.createElement('p');
       p.className = 'dnote';
-      p.textContent = f.value;
+      p.textContent = f.value ? t(f.value) : '';
       notes.set(f.key, p);
       box.append(p);
       continue;
     }
     if (f.type === 'button') {
       const b = document.createElement('button');
-      b.textContent = f.text;
+      b.textContent = t(f.text);
       b.type = 'button';
       b.addEventListener('click', () => f.onClick(box));
       row.append(b);
@@ -77,7 +79,7 @@ export function showDialog(opt: DialogOptions): HTMLElement {
       continue;
     }
     const label = document.createElement('label');
-    label.textContent = f.label;
+    label.textContent = t(f.label);
     let el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
     if (f.type === 'textarea') {
       el = document.createElement('textarea');
@@ -85,10 +87,10 @@ export function showDialog(opt: DialogOptions): HTMLElement {
       el.value = f.value;
     } else if (f.type === 'select') {
       el = document.createElement('select');
-      for (const [v, t] of f.options) {
+      for (const [v, text] of f.options) {
         const o = document.createElement('option');
         o.value = v;
-        o.textContent = t;
+        o.textContent = t(text);
         el.append(o);
       }
       el.value = f.value;
@@ -115,9 +117,9 @@ export function showDialog(opt: DialogOptions): HTMLElement {
   const btns = document.createElement('div');
   btns.className = 'dbtns';
   const cancel = document.createElement('button');
-  cancel.textContent = 'Cancel';
+  cancel.textContent = t('Cancel');
   const ok = document.createElement('button');
-  ok.textContent = opt.okText ?? 'OK';
+  ok.textContent = t(opt.okText ?? 'OK');
   ok.className = 'primary';
   btns.append(cancel, ok);
   box.append(btns);
@@ -148,8 +150,9 @@ export function showInfo(title: string, html: string): void {
   closeDialog();
   const box = document.createElement('div');
   box.className = 'dialog wide';
-  box.innerHTML = `<h3></h3><div class="dtext">${html}</div><div class="dbtns"><button class="primary">Close</button></div>`;
-  box.querySelector('h3')!.textContent = title;
+  box.innerHTML = `<h3></h3><div class="dtext">${html}</div><div class="dbtns"><button class="primary"></button></div>`;
+  box.querySelector('h3')!.textContent = t(title);
+  box.querySelector('button')!.textContent = t('Close');
   box.querySelector('button')!.addEventListener('click', closeDialog);
   box.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeDialog();

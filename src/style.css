@@ -113,7 +113,10 @@ footer { background: var(--panel); border-top: 1px solid var(--line); padding: 6
 }
 
 /* ---------------------------------------------------------- menu bar */
-#menubar { display: flex; background: #1f2937; color: #e5e7eb; padding: 0 6px; user-select: none; }
+#topbar { display: flex; align-items: stretch; justify-content: space-between; background: #1f2937; color: #e5e7eb; }
+#menubar { display: flex; flex: 1; background: #1f2937; color: #e5e7eb; padding: 0 6px; user-select: none; }
+#langbox { display: flex; align-items: center; gap: 4px; padding: 0 10px; font-size: 13px; }
+#langbox select { background: #374151; color: #e5e7eb; border: 1px solid #4b5563; border-radius: 4px; padding: 2px 4px; font-size: 13px; }
 .menu { position: relative; }
 .mtitle { background: transparent; border: 0; border-radius: 0; color: inherit; padding: 6px 12px; }
 .mtitle:hover:not(:disabled), .menu.open .mtitle { background: #374151; border: 0; }

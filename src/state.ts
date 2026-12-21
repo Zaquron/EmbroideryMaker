@@ -5,6 +5,7 @@ import { HOOP, HOOPS, setHoop } from './core/types';
 import { addUserFont, userFontData } from './text/fonts';
 import { persistFont } from './text/userfonts';
 import type { Design, EmbObject, StitchResult } from './core/types';
+import { t } from './i18n';
 
 /** 'structure': object list / selection changed. 'stitches': stitches were rebuilt. 'view': only redraw. */
 export type ChangeKind = 'structure' | 'stitches' | 'view' | 'fitview' | 'zoomin' | 'zoomout';
@@ -174,7 +175,7 @@ export function serializeProject(): string {
 
 export function loadProject(text: string): void {
   const j = JSON.parse(text);
-  if (j?.format !== 'bernette-embroidery-maker' || !j.design?.objects) throw new Error('This is not an Embroidery Maker project file.');
+  if (j?.format !== 'bernette-embroidery-maker' || !j.design?.objects) throw new Error(t('This is not an Embroidery Maker project file.'));
   for (const f of Object.values((j.fonts ?? {}) as Record<string, { name: string; data: string }>)) {
     try {
       const bin = atob(f.data);

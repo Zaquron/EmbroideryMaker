@@ -2,6 +2,7 @@ import { HOOP } from '../core/types';
 import { translateObjects } from '../core/ops';
 import { checkpoint, recomputeSoon, state, subscribe } from '../state';
 import { addPolyline, addShape, commit, openTextDialog, selectObject } from './actions';
+import { t } from '../i18n';
 
 /** Hoop view: draws the stitches, lets the user move the design, zoom and pan. */
 export class Stage {
@@ -121,7 +122,7 @@ export class Stage {
     ctx.strokeRect(hx, hy, hw, hh);
     ctx.fillStyle = out ? '#dc2626' : '#6b7280';
     ctx.font = '11px system-ui, sans-serif';
-    ctx.fillText(`hoop ${HOOP.width} × ${HOOP.height} mm`, hx + 6, hy + hh - 6);
+    ctx.fillText(t('hoop {0} × {1} mm', HOOP.width, HOOP.height), hx + 6, hy + hh - 6);
 
     // stitches
     const n = Math.min(state.playPos, res.cmds.length);

@@ -118,6 +118,7 @@ export const MENUS: Menu[] = [
 ];
 
 import { showDialog } from './dialog';
+import { t } from '../i18n';
 export function polygonOptions(): void {
   showDialog({
     title: 'Polygon / star',
@@ -141,9 +142,11 @@ export function initMenuBar(bar: HTMLElement): () => void {
     open = null;
   };
   const refresh = () => {
+    bar.querySelectorAll<HTMLElement>('.mtitle').forEach((b) => (b.textContent = t(b.dataset.menu!)));
     for (const li of bar.querySelectorAll<HTMLElement>('.mitem[data-id]')) {
       const item = MENUS.flatMap((m) => m.items).find((i) => i.id === li.dataset.id);
       if (!item) continue;
+      li.querySelector('.lbl')!.textContent = t(item.label!);
       const en = item.enabled ? item.enabled() : true;
       li.classList.toggle('disabled', !en);
       li.dataset.checked = item.checked?.() ? '1' : '';
@@ -154,7 +157,7 @@ export function initMenuBar(bar: HTMLElement): () => void {
     wrap.className = 'menu';
     const b = document.createElement('button');
     b.className = 'mtitle';
-    b.textContent = m.label;
+    b.textContent = t(m.label);
     b.dataset.menu = m.label;
     const drop = document.createElement('ul');
     drop.className = 'mdrop';
@@ -166,7 +169,7 @@ export function initMenuBar(bar: HTMLElement): () => void {
         li.className = 'mitem';
         li.dataset.id = it.id;
         li.innerHTML = '<span class="chk">✓</span><span class="lbl"></span><span class="key"></span>';
-        li.querySelector('.lbl')!.textContent = it.label!;
+        li.querySelector('.lbl')!.textContent = t(it.label!);
         li.querySelector('.key')!.textContent = it.key ?? '';
         li.addEventListener('click', () => {
           if (li.classList.contains('disabled')) return;

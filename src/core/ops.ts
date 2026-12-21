@@ -21,7 +21,7 @@ export function duplicateObject(design: Design, id: number, dx = 4, dy = 4): Emb
   if (!o) return null;
   const c = clone(o);
   c.id = nextId(design);
-  c.name = o.name + ' copy';
+  c.name = o.name;
   c.paths = mapPaths(c.paths, (x, y) => [x + dx / design.scale, y + dy / design.scale]);
   design.objects.splice(design.objects.indexOf(o) + 1, 0, c);
   return c;

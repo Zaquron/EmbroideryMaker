@@ -2,6 +2,7 @@ import SvgPath from 'svgpath';
 import { bbox, pathLength, ringArea, simplify } from '../core/geometry';
 import { defaultParams, HOOP } from '../core/types';
 import type { EmbObject, Path, Pt, StitchType } from '../core/types';
+import { t } from '../i18n';
 
 export interface ImportResult {
   objects: EmbObject[];
@@ -166,7 +167,7 @@ export function importSvg(text: string): ImportResult {
     const mmPerUnit = origW ? origW / vb.width : PX_MM;
 
     if (root.querySelector('text,image,use,foreignObject')) {
-      warnings.push('Text, images and <use> elements are ignored. Convert text to paths in your drawing program first.');
+      warnings.push(t('Text, images and <use> elements are ignored. Convert text to paths in your drawing program first.'));
     }
 
     const objects: EmbObject[] = [];
@@ -219,9 +220,9 @@ export function importSvg(text: string): ImportResult {
       }
     }
 
-    if (!objects.length) throw new Error('No fill or stroke shapes found in this SVG.');
-    if (skippedTiny) warnings.push(`${skippedTiny} shape(s) were too small to stitch and were skipped.`);
-    if (objects.length > 400) warnings.push(`${objects.length} objects: stitching may be slow.`);
+    if (!objects.length) throw new Error(t('No fill or stroke shapes found in this SVG.'));
+    if (skippedTiny) warnings.push(t('{0} shape(s) were too small to stitch and were skipped.', skippedTiny));
+    if (objects.length > 400) warnings.push(t('{0} objects: stitching may be slow.', objects.length));
 
     // centre the artwork on the origin
     const bb = bbox(objects.flatMap((o) => o.paths))!;
@@ -238,9 +239,9 @@ export function importSvg(text: string): ImportResult {
     const maxH = HOOP.height - 10;
     if (width > maxW || height > maxH) {
       scale = Math.min(maxW / width, maxH / height);
-      warnings.push(`The artwork (${width.toFixed(0)} x ${height.toFixed(0)} mm) is larger than the hoop and was scaled to ${(scale * 100).toFixed(0)} %.`);
+      warnings.push(t('The artwork ({0} x {1} mm) is larger than the hoop and was scaled to {2} %.', width.toFixed(0), height.toFixed(0), (scale * 100).toFixed(0)));
     } else if (Math.max(width, height) < 8) {
-      warnings.push(`The artwork is only ${width.toFixed(1)} x ${height.toFixed(1)} mm. Check the SVG units, or set the size in the toolbar.`);
+      warnings.push(t('The artwork is only {0} x {1} mm. Check the SVG units, or set the size in the toolbar.', width.toFixed(1), height.toFixed(1)));
     }
     return { objects, width, height, scale, warnings };
   } finally {

@@ -6,6 +6,7 @@ import { initPanels } from './ui/panels';
 import * as A from './ui/actions';
 import { initMenuBar, polygonOptions } from './ui/menu';
 import { restoreUserFonts } from './text/userfonts';
+import { detectLang, LANGS, numLocale, setLang, t, type Lang } from './i18n';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const num = (id: string) => $<HTMLInputElement>(id);
@@ -19,6 +20,17 @@ const loadSvgText = A.loadSvgText;
 $('btn-open').addEventListener('click', A.openSvg);
 
 void restoreUserFonts();
+
+// language selector
+const langSel = $<HTMLSelectElement>('lang');
+for (const l of LANGS) langSel.add(new Option(l.name, l.id));
+setLang(detectLang());
+langSel.value = detectLang();
+langSel.addEventListener('change', () => {
+  setLang(langSel.value as Lang);
+  emit('structure');
+  recomputeNow();
+});
 
 // hoop selector
 const hoopSel = $<HTMLSelectElement>('hoop');
@@ -171,7 +183,8 @@ function syncPlayer(): void {
   const c = state.result.cmds[Math.max(0, state.playPos - 1)];
   let done = 0;
   for (let i = 0; i < state.playPos; i++) if (state.result.cmds[i].kind === 'stitch') done++;
-  $('pinfo').textContent = n ? `stitch ${done.toLocaleString('en')} / ${state.result.stitchCount.toLocaleString('en')}` + (c ? ` · thread ${c.thread + 1}/${state.result.threads.length}` : '') : '';
+  const nf = (v: number) => v.toLocaleString(numLocale());
+  $('pinfo').textContent = n ? t('stitch {0} / {1}', nf(done), nf(state.result.stitchCount)) + (c ? ' · ' + t('thread {0}/{1}', c.thread + 1, state.result.threads.length) : '') : '';
 }
 
 // ------------------------------------------------------------ status line
@@ -188,14 +201,14 @@ function syncStatus(): void {
   if (r.stitchCount) {
     const b = r.bbox!;
     const minutes = Math.round(r.stitchCount / 400 + (r.threads.length - 1));
-    add(`${r.stitchCount.toLocaleString('en')} stitches`);
-    add(`${r.jumpCount} jumps`);
-    add(`${r.threads.length} colour${r.threads.length === 1 ? '' : 's'}`);
-    add(`stitched area ${(b.x1 - b.x0).toFixed(1)} × ${(b.y1 - b.y0).toFixed(1)} mm`);
-    add(`≈ ${minutes} min at 400 spm`);
-    if (outsideHoop()) add('outside the hoop!', 'bad');
-    else add('fits the hoop', 'good');
-  } else if (!state.design.objects.length) add('Open an SVG drawing to begin.');
+    add(t('{0} stitches', r.stitchCount.toLocaleString(numLocale())));
+    add(t('{0} jumps', r.jumpCount));
+    add(t('{0} colour(s)', r.threads.length));
+    add(t('stitched area {0} × {1} mm', (b.x1 - b.x0).toFixed(1), (b.y1 - b.y0).toFixed(1)));
+    add(t('≈ {0} min at 400 spm', minutes));
+    if (outsideHoop()) add(t('outside the hoop!'), 'bad');
+    else add(t('fits the hoop'), 'good');
+  } else if (!state.design.objects.length) add(t('Open an SVG drawing to begin.'));
   for (const m of state.messages) add(m, 'msg');
 }
 
