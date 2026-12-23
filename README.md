@@ -64,6 +64,17 @@ attributes, `style` and CSS classes; mm/in/px units; `fill-rule` (non-zero and e
 Not supported: text in the SVG (convert to paths, or use the Text tool), embedded images, `<use>`. Gradients use their first colour.
 CorelDRAW: export as SVG (File → Export).
 
+### Pictures (Trace image)
+
+**File → Trace image…** (or drop a PNG / JPG / WEBP / GIF onto the window) turns a logo or a drawing into stitches. Everything runs offline in the page, no library needed.
+
+1. The colours are reduced to the number you choose (anti-aliasing and JPEG noise are cleaned up, the background is detected from the border and ignored).
+2. **Areas and lines (automatic):** big shapes become filled areas (with an outline), thin strokes become single *centre lines* stitched as running stitch or narrow satin. "Lines thinner than" decides where the border is; "Smallest detail" drops specks and closes gaps too narrow to stitch.
+3. Colours reach slightly under the next one (*Overlap*), so no fabric shows through between them, and same-colour objects are put together to save thread changes where the layering allows it.
+4. The dialog shows the original next to the live result, with stitch count, jumps and size.
+
+Works best with flat colours or ink drawings. Photos with gradients will not give a good result. For pen / pencil drawings choose 1 colour; for logos the number of colours you see.
+
 ### Language
 
 The language selector (🌐, top right) switches the whole interface between **Magyar, English and Deutsch**. The choice is remembered; the first time the language follows the browser. All texts live in `src/i18n-dict.ts` (English text = key). `npm test` fails if a new string has no Hungarian or German translation, so add both when you add a label.

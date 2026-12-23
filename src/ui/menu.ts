@@ -29,6 +29,7 @@ export const MENUS: Menu[] = [
     items: [
       { id: 'new', label: 'New', key: 'Ctrl+N', run: A.newDesign },
       { id: 'open-svg', label: 'Open SVG…', key: 'Ctrl+O', run: A.openSvg },
+      { id: 'open-image', label: 'Trace image…', run: A.openImage },
       { id: 'open-proj', label: 'Open project…', run: A.openProject },
       { id: 'save-proj', label: 'Save project…', key: 'Ctrl+S', run: A.saveProject, enabled: has },
       { sep: true },
@@ -72,6 +73,7 @@ export const MENUS: Menu[] = [
       { id: 't-text', label: 'Text', key: 'T', run: tool('text') },
       { sep: true },
       { id: 'insert-svg2', label: 'SVG drawing…', run: A.insertSvg },
+      { id: 'insert-image', label: 'Picture (trace)…', run: A.openImage },
       { sep: true },
       { id: 'load-font', label: 'Load font file…', run: A.loadFontFile },
       { id: 'manage-fonts', label: 'Loaded fonts…', run: A.manageFontsDialog },

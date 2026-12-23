@@ -8,6 +8,8 @@ import { ellipsePath, polygonPath, rectPath } from '../core/shapes';
 import { defaultParams, HOOP, setHoop } from '../core/types';
 import type { EmbObject, Path, StitchType, TextSpec } from '../core/types';
 import { importSvg } from '../svg/import';
+import type { ImportResult } from '../svg/import';
+import { openTraceDialog } from './trace';
 import { defaultTextSpec, layoutText, missingGlyphs } from '../text/layout';
 import { addUserFont, FONT_LIST, getFont, hasBold, removeUserFont, userFontList } from '../text/fonts';
 import { forgetFont, persistFont } from '../text/userfonts';
@@ -57,40 +59,55 @@ export function newDesign(): void {
   emit('fitview');
 }
 
+export function loadImportResult(res: ImportResult, name: string): void {
+  loadDesign(res.objects, res.scale, res.width, res.height, sanitizeName(name.replace(/\.[^.]+$/, '')), res.warnings);
+  emit('fitview');
+}
+
 export function loadSvgText(text: string, fileName: string): void {
   try {
-    const res = importSvg(text);
-    const base = sanitizeName(fileName.replace(/\.[^.]+$/, ''));
-    loadDesign(res.objects, res.scale, res.width, res.height, base, res.warnings);
-    emit('fitview');
+    loadImportResult(importSvg(text), fileName);
   } catch (e) {
     flash(e instanceof Error ? e.message : String(e));
   }
 }
 
+/** Add imported objects (SVG or traced picture) to the current design. */
+export function insertImportResult(res: ImportResult): void {
+  if (!hasObjects()) return loadImportResult(res, state.name);
+  checkpoint();
+  const k = res.scale / state.design.scale;
+  let id = nextId(state.design);
+  for (const o of res.objects) {
+    o.id = id++;
+    for (const p of o.paths) for (const q of p.pts) {
+      q.x = q.x * k - state.design.offset.x / state.design.scale;
+      q.y = q.y * k - state.design.offset.y / state.design.scale;
+    }
+    state.design.objects.push(o);
+  }
+  state.selectedId = res.objects[0]?.id ?? state.selectedId;
+  state.messages = res.warnings;
+  commit();
+}
+
 /** Add the objects of an SVG to the current design (Insert → SVG drawing). */
 export function insertSvgText(text: string): void {
   try {
-    const res = importSvg(text);
-    if (!hasObjects()) return loadSvgText(text, state.name);
-    checkpoint();
-    const k = res.scale / state.design.scale;
-    let id = nextId(state.design);
-    for (const o of res.objects) {
-      o.id = id++;
-      for (const p of o.paths) for (const q of p.pts) {
-        q.x = q.x * k - state.design.offset.x / state.design.scale;
-        q.y = q.y * k - state.design.offset.y / state.design.scale;
-      }
-      state.design.objects.push(o);
-    }
-    state.selectedId = res.objects[0]?.id ?? state.selectedId;
-    state.messages = res.warnings;
-    commit();
+    insertImportResult(importSvg(text));
   } catch (e) {
     flash(e instanceof Error ? e.message : String(e));
   }
 }
+
+/** Open the "Trace image" dialog for a picture file (PNG, JPG, WEBP, GIF, BMP). */
+export function openImageFile(f: File): void {
+  void openTraceDialog(f, hasObjects(), ({ result, replace }) => {
+    if (replace) loadImportResult(result, f.name);
+    else insertImportResult(result);
+  });
+}
+export const isImageFile = (f: File): boolean => /^image\/(?!svg)/.test(f.type) || /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name);
 
 function pickFile(accept: string, cb: (f: File) => void): void {
   const inp = document.createElement('input');
@@ -104,6 +121,7 @@ function pickFile(accept: string, cb: (f: File) => void): void {
 }
 
 export const openSvg = (): void => pickFile('.svg,image/svg+xml', async (f) => loadSvgText(await f.text(), f.name));
+export const openImage = (): void => pickFile('image/png,image/jpeg,image/webp,image/gif,image/bmp,.png,.jpg,.jpeg,.webp,.gif,.bmp', openImageFile);
 export const insertSvg = (): void => pickFile('.svg,image/svg+xml', async (f) => insertSvgText(await f.text()));
 export const openProject = (): void =>
   pickFile('.embproj,.json', async (f) => {
@@ -587,6 +605,7 @@ export function showGuide(): void {
       '<b>Move:</b> drag an object. Ctrl+A then drag moves everything. Arrow keys nudge (Shift = 5 mm). Right-drag or Shift-drag pans, the wheel zooms.',
       '<b>Line / shape tool:</b> click points; double-click or Enter ends a line; click on the first point to close a filled shape; Esc cancels.',
       '<b>Colours:</b> Design → Merge same colours reorders objects so every thread colour is stitched once, but never changes the order of objects that overlap. “Merge similar colours” unifies near-identical shades first.',
+      '<b>Pictures:</b> File → Trace image… (or drop a PNG / JPG / WEBP onto the window) turns a logo or drawing into stitches. Choose the number of colours you see, check the live preview, then Create. Thin strokes become single stitched lines, bigger shapes become filled areas.',
       '<b>Output:</b> File → Save to USB… writes NAME.EXP, .inf and .bmp into the EmbF5 folder.',
     ]
       .map((x) => `<p>${t(x)}</p>`)

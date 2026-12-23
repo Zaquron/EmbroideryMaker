@@ -70,7 +70,8 @@ window.addEventListener('drop', async (e) => {
     } catch (err) {
       alert(err instanceof Error ? err.message : String(err));
     }
-  } else loadSvgText(await f.text(), f.name);
+  } else if (A.isImageFile(f)) A.openImageFile(f);
+  else loadSvgText(await f.text(), f.name);
 });
 
 // ------------------------------------------------------------ toolbar

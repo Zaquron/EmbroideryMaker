@@ -164,3 +164,9 @@ table.keys td { padding: 2px 14px 2px 0; }
 table.keys td:first-child { font-weight: 600; white-space: nowrap; }
 .fontlist { list-style: none; margin: 8px 0 0; padding: 0; }
 .fontlist li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+
+.dialog.trace { width: 400px; right: 330px; }
+.tracepreview { display: flex; gap: 8px; justify-content: center; margin: 4px 0 10px; }
+.tracepreview canvas { border: 1px solid var(--line); border-radius: 6px; max-width: 190px; height: auto; background: #fff; }
+.dialog.trace .dnote { color: #374151; }
+.dialog.trace .drow input[type='number'], .dialog.trace .drow select { width: 130px; }
