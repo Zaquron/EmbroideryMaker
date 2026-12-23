@@ -28,6 +28,10 @@ export interface Params {
   pullComp: number;
   /** Satin column width (mm). */
   satinWidth: number;
+  /** Satin width at the end of an open column (undefined = same as the start: constant width). */
+  satinWidthEnd?: number;
+  /** Satin tapers to a point at both ends (leaf / petal shape). */
+  satinPointed?: boolean;
   /** Fill rule for overlapping / nested contours (default even-odd). */
   fillRule?: FillRule;
   /** Fill only: stitch an outline around the shape after the fill (default on). */

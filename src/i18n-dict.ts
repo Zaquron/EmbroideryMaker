@@ -276,4 +276,8 @@ export const DICT: Record<string, { hu: string; de: string }> = {
   "Black": { hu: "Fekete", de: "Schwarz" },
   "Drop a file here": { hu: "Húzz ide egy fájlt", de: "Datei hier ablegen" },
   "SVG, AI, PDF, DST, EXP, picture or project — or use File → Open…": { hu: "SVG, AI, PDF, DST, EXP, kép vagy projekt – vagy használd: Fájl → Megnyitás…", de: "SVG, AI, PDF, DST, EXP, Bild oder Projekt – oder Datei → Öffnen…" },
+  "Width at start (mm)": { hu: "Szélesség az elején (mm)", de: "Breite am Anfang (mm)" },
+  "Pointed at both ends": { hu: "Mindkét végén hegyes", de: "An beiden Enden spitz" },
+  "Different width at the end": { hu: "Más szélesség a végén", de: "Andere Breite am Ende" },
+  "Width at end (mm)": { hu: "Szélesség a végén (mm)", de: "Breite am Ende (mm)" },
 };

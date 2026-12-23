@@ -55,7 +55,7 @@ export function objectRuns(obj: EmbObject, paths: Path[]): Pt[][] {
     for (const path of paths) {
       if (path.pts.length < 2) continue;
       if (p.underlay) runs.push(satinUnderlay(path, 2.5));
-      runs.push(generateSatin(path, p.satinWidth, p.density, p.pullComp));
+      runs.push(generateSatin(path, p.satinWidth, p.density, p.pullComp, p.satinWidthEnd, p.satinPointed));
     }
   } else {
     for (const path of paths) if (path.pts.length >= 2) runs.push(p.exact ? path.pts : generateRun(path, p.stitchLength));

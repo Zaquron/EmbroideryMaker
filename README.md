@@ -51,6 +51,10 @@ Every fill gets an outline stitched after the fill, for a crisp edge and contras
 Select a fill and use **Outline around fill** in the properties: running stitch or narrow satin (0.6–3 mm), same thread
 or its own colour (a different colour adds thread changes). *Design → Stitch settings* switches it for all fills at once.
 
+### Satin taper
+
+Open satin columns can change width along the line: tick *Different width at the end* (start and end width) or *Pointed at both ends* (leaf / petal strokes). Closed satin shapes keep a constant width.
+
 ### Merging colours
 *Design → Merge same colours* reorders the objects so each thread colour is stitched once (fewer thread changes).
 Two objects whose areas overlap are never swapped, so the layering stays as designed. If same-coloured objects are

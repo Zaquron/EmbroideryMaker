@@ -36,16 +36,27 @@ function unit(v: Pt): Pt {
  * Satin column along a centre line. Stitches alternate between the two sides, advancing `density` mm
  * along the path each time.
  */
-export function generateSatin(path: Path, width: number, density: number, pullComp: number): Pt[] {
+export function generateSatin(path: Path, width: number, density: number, pullComp: number, widthEnd?: number, pointed = false): Pt[] {
   const centre = subdivide(path.pts, path.closed, Math.max(0.2, density));
   // for closed paths subdivide() repeats the start point; drop it for the normal computation
   const pts = path.closed && centre.length > 1 ? centre.slice(0, -1) : centre;
-  const half = width / 2 + pullComp;
+  const varying = !path.closed && (pointed || (widthEnd !== undefined && widthEnd !== width));
+  const cum: number[] = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  const total = cum[cum.length - 1] || 1;
+  const halfAt = (i: number): number => {
+    if (!varying) return width / 2 + pullComp;
+    const u = cum[i] / total;
+    const w = pointed ? Math.max(0.4, width * Math.sin(Math.PI * u)) : width + ((widthEnd ?? width) - width) * u;
+    return w / 2 + pullComp;
+  };
+  const half = halfAt(0);
   const out: Pt[] = [];
   for (let i = 0; i < pts.length; i++) {
     const n = normalAt(pts, i, path.closed);
     const s = i % 2 === 0 ? 1 : -1;
-    out.push({ x: pts[i].x + n.x * half * s, y: pts[i].y + n.y * half * s });
+    const h = halfAt(i);
+    out.push({ x: pts[i].x + n.x * h * s, y: pts[i].y + n.y * h * s });
   }
   if (path.closed && out.length) {
     // finish the loop with a stitch to the first left-hand point so the column closes
