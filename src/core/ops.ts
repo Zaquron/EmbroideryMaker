@@ -250,3 +250,24 @@ export function setObjectBox(design: Design, id: number, box: { x0: number; y0: 
 export function toSource(design: Design, x: number, y: number): { x: number; y: number } {
   return { x: (x - design.offset.x) / design.scale, y: (y - design.offset.y) / design.scale };
 }
+
+/**
+ * Split an object with several separate paths (imported stitch sequences, traced pieces) into one object per path,
+ * so the pieces can be moved, recoloured or deleted on their own. Returns the new objects (the original is removed).
+ */
+export function breakApart(design: Design, id: number): EmbObject[] {
+  const i = design.objects.findIndex((q) => q.id === id);
+  if (i < 0) return [];
+  const o = design.objects[i];
+  if (o.paths.length < 2) return [];
+  let next = nextId(design);
+  const parts = o.paths.map((p, k) => {
+    const c = clone(o);
+    c.id = next++;
+    c.name = `${o.name} ${k + 1}`;
+    c.paths = [{ closed: p.closed, pts: p.pts.map((q) => ({ x: q.x, y: q.y })) }];
+    return c;
+  });
+  design.objects.splice(i, 1, ...parts);
+  return parts;
+}

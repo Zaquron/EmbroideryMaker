@@ -1,7 +1,7 @@
 import { machineFiles, makeZip, sanitizeName } from '../core/export';
 import { bbox } from '../core/geometry';
 import {
-  countColorChanges, duplicateObject, mergeColorOrder, mergeSimilarColors, mirror, nextId, objectBoxMm,
+  countColorChanges, duplicateObject, breakApart, mergeColorOrder, mergeSimilarColors, mirror, nextId, objectBoxMm,
   recentreSource, rotateObjects, setObjectBox, toSource, translateObjects,
 } from '../core/ops';
 import { ellipsePath, polygonPath, rectPath } from '../core/shapes';
@@ -10,6 +10,9 @@ import type { EmbObject, Path, StitchType, TextSpec } from '../core/types';
 import { importSvg } from '../svg/import';
 import type { ImportResult } from '../svg/import';
 import { openTraceDialog } from './trace';
+import { AiError, importAi } from '../import/ai';
+import { readDst, readExp, stitchesToObjects } from '../import/stitchfiles';
+import type { DecodedStitches } from '../import/stitchfiles';
 import { defaultTextSpec, layoutText, missingGlyphs } from '../text/layout';
 import { addUserFont, FONT_LIST, getFont, hasBold, removeUserFont, userFontList } from '../text/fonts';
 import { forgetFont, persistFont } from '../text/userfonts';
@@ -101,9 +104,9 @@ export function insertSvgText(text: string): void {
 }
 
 /** Open the "Trace image" dialog for a picture file (PNG, JPG, WEBP, GIF, BMP). */
-export function openImageFile(f: File): void {
+export function openImageFile(f: File, forceInsert = false): void {
   void openTraceDialog(f, hasObjects(), ({ result, replace }) => {
-    if (replace) loadImportResult(result, f.name);
+    if (replace && !forceInsert) loadImportResult(result, f.name);
     else insertImportResult(result);
   });
 }
@@ -120,18 +123,68 @@ function pickFile(accept: string, cb: (f: File) => void): void {
   inp.click();
 }
 
-export const openSvg = (): void => pickFile('.svg,image/svg+xml', async (f) => loadSvgText(await f.text(), f.name));
-export const openImage = (): void => pickFile('image/png,image/jpeg,image/webp,image/gif,image/bmp,.png,.jpg,.jpeg,.webp,.gif,.bmp', openImageFile);
-export const insertSvg = (): void => pickFile('.svg,image/svg+xml', async (f) => insertSvgText(await f.text()));
-export const openProject = (): void =>
-  pickFile('.embproj,.json', async (f) => {
+export const OPEN_ACCEPT = '.svg,.ai,.pdf,.dst,.exp,.embproj,.png,.jpg,.jpeg,.webp,.gif,.bmp,image/*';
+const ext = (f: File): string => (/\.([^.]+)$/.exec(f.name)?.[1] ?? '').toLowerCase();
+
+function stitchResult(dec: DecodedStitches): ImportResult {
+  const r = stitchesToObjects(dec);
+  const fit = Math.min(1, (HOOP.width - 1) / Math.max(r.width, 0.1), (HOOP.height - 1) / Math.max(r.height, 0.1));
+  const warnings = [
+    t('{0}: {1} stitches, {2} colours. Stitch files keep every needle drop, so shapes cannot be re-edited (move, scale, recolour, delete and break apart work).', dec.format, r.stitches, r.colorBlocks),
+  ];
+  if (fit < 1) warnings.push(t('The design is larger than the hoop and was scaled down.'));
+  return { objects: r.objects, width: r.width, height: r.height, scale: fit, warnings };
+}
+
+function aiErrorMessage(e: unknown): string {
+  if (e instanceof AiError) {
+    if (e.code === 'encrypted') return t('This file is password protected and cannot be read.');
+    if (e.code === 'nopdf') return t('This file has no PDF content. In Illustrator use "Create PDF Compatible File" when saving, or export as SVG.');
+    if (e.code === 'empty') return t('No vector shapes were found on the first page.');
+  }
+  return t('The file could not be read: {0}', e instanceof Error ? e.message : String(e));
+}
+
+/** Read any supported file into an import result (null for files handled elsewhere). */
+async function readAny(f: File): Promise<ImportResult | null> {
+  const e = ext(f);
+  if (e === 'svg') return importSvg(await f.text());
+  if (e === 'ai' || e === 'pdf') {
     try {
+      return await importAi(new Uint8Array(await f.arrayBuffer()));
+    } catch (err) {
+      throw new Error(aiErrorMessage(err));
+    }
+  }
+  if (e === 'dst') return stitchResult(readDst(new Uint8Array(await f.arrayBuffer())));
+  if (e === 'exp') return stitchResult(readExp(new Uint8Array(await f.arrayBuffer())));
+  return null;
+}
+
+/** The one entry point for every supported file type: File → Open, the toolbar, Ctrl+O and drag & drop. */
+export async function openFile(f: File, insert = false): Promise<void> {
+  try {
+    if (ext(f) === 'embproj' || ext(f) === 'json') {
       loadProject(await f.text());
       emit('fitview');
-    } catch (e) {
-      alert(e instanceof Error ? e.message : String(e));
+      return;
     }
-  });
+    if (isImageFile(f)) {
+      if (insert) openImageFile(f, true);
+      else openImageFile(f);
+      return;
+    }
+    const res = await readAny(f);
+    if (!res) return flash(t('This file type is not supported: {0}', f.name));
+    if (insert) insertImportResult(res);
+    else loadImportResult(res, f.name);
+  } catch (e) {
+    flash(e instanceof Error ? e.message : String(e));
+  }
+}
+
+export const openAny = (): void => pickFile(OPEN_ACCEPT, (f) => void openFile(f));
+export const insertAny = (): void => pickFile(OPEN_ACCEPT, (f) => void openFile(f, true));
 
 function download(name: string, data: BlobPart, type: string): void {
   const a = document.createElement('a');
@@ -230,6 +283,16 @@ export function duplicateSelected(): void {
   const c = duplicateObject(state.design, o.id, 4, 4);
   if (c) state.selectedId = c.id;
   commit();
+}
+
+export function breakApartSelected(): void {
+  const o = selObj();
+  if (!o || o.paths.length < 2) return;
+  checkpoint();
+  const parts = breakApart(state.design, o.id);
+  if (parts.length) state.selectedId = parts[0].id;
+  commit();
+  flash(t('Split into {0} separate pieces.', parts.length));
 }
 
 export function selectAllObjects(): void {
@@ -601,11 +664,11 @@ export function showGuide(): void {
   showInfo(
     'Quick guide',
     [
-      '<b>Make a design:</b> File → Open SVG (or drop a file onto the window), or draw with the tools on the left: rectangle, ellipse, polygon/star, line/shape, text.',
+      '<b>Make a design:</b> File → Open (SVG, AI, PDF, DST, EXP, project or picture; or drop a file onto the window), or draw with the tools on the left: rectangle, ellipse, polygon/star, line/shape, text.',
       '<b>Move:</b> drag an object. Ctrl+A then drag moves everything. Arrow keys nudge (Shift = 5 mm). Right-drag or Shift-drag pans, the wheel zooms.',
       '<b>Line / shape tool:</b> click points; double-click or Enter ends a line; click on the first point to close a filled shape; Esc cancels.',
       '<b>Colours:</b> Design → Merge same colours reorders objects so every thread colour is stitched once, but never changes the order of objects that overlap. “Merge similar colours” unifies near-identical shades first.',
-      '<b>Pictures:</b> File → Trace image… (or drop a PNG / JPG / WEBP onto the window) turns a logo or drawing into stitches. Choose the number of colours you see, check the live preview, then Create. Thin strokes become single stitched lines, bigger shapes become filled areas.',
+      '<b>Pictures:</b> File → Open… with a PNG / JPG / WEBP (or drop it onto the window) turns a logo or drawing into stitches. Choose the number of colours you see, check the live preview, then Create. Thin strokes become single stitched lines, bigger shapes become filled areas.',
       '<b>Output:</b> File → Save to USB… writes NAME.EXP, .inf and .bmp into the EmbF5 folder.',
     ]
       .map((x) => `<p>${t(x)}</p>`)

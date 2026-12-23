@@ -1,12 +1,12 @@
 # Embroidery Maker for the bernette Chicago 7
 
-Turns simple SVG drawings (logos, line art) into embroidery files for the bernette Chicago 7.
+Turns simple SVG / Illustrator / PDF drawings, pictures and existing stitch files (logos, line art) into embroidery files for the bernette Chicago 7.
 Runs entirely in the browser, offline. No installation is needed to *use* it.
 
 ## Using it
 
 1. Open `EmbroideryMaker.html` in Chrome or Edge (double-click). No installation, no internet needed.
-2. Start a design: **File → Open SVG…** (or drop a file on the window), or draw with the toolbox on the left.
+2. Start a design: **File → Open…** (or drop a file on the window; one command opens every supported type), or draw with the toolbox on the left.
 3. Choose the hoop in the toolbar (40 × 40, 100 × 100 or 110 × 170 mm; remembered) and check the hoop view. Drag an object to move it, mouse wheel to zoom, right-drag / Shift-drag to pan.
 4. Select objects in the list (or click them) and adjust stitch type, density, angle, colour, position and size.
    Objects are stitched from the top of the list down.
@@ -18,10 +18,10 @@ Runs entirely in the browser, offline. No installation is needed to *use* it.
 ### Menus (Creator style)
 | Menu | Contents |
 |---|---|
-| File | New, Open SVG, Open / Save project, Insert SVG, Save to USB, Download ZIP |
+| File | New, Open (all file types), Save project, Insert file, Save to USB, Download ZIP |
 | Edit | Undo / Redo (60 steps), Duplicate, Delete, Select all, Edit text |
 | View | Fit hoop, Zoom, Grid, Show jumps |
-| Insert | Rectangle, Ellipse, Polygon / star, Line / free shape, Text, SVG drawing |
+| Insert | Rectangle, Ellipse, Polygon / star, Line / free shape, Text, File (drawing, picture, stitches) |
 | Design | **Merge same colours**, Merge similar colours, Stitch settings for all objects, set stitch type, Centre, Fit to hoop |
 | Arrange | Mirror, Rotate (90° / any angle), stitch order (first / earlier / later / last) |
 | Help | Quick guide, Shortcuts, About |
@@ -57,6 +57,22 @@ Two objects whose areas overlap are never swapped, so the layering stays as desi
 separated by an overlapping object of another colour, they cannot be merged and the message says so.
 *Merge similar colours* first unifies near-identical shades (tolerance slider), then merges.
 
+### Supported files (File → Open…)
+
+| Type | What happens |
+|---|---|
+| `.svg` | Vector drawing → shapes (see below) |
+| `.ai`, `.pdf` | First page, vector paths with fills / strokes (RGB, CMYK, Gray, ICC, spot colours). Illustrator files need "Create PDF Compatible File" (default). Text is skipped: use Type → Create Outlines. Pictures, gradients (flat colour) and clipping masks are not supported. Encrypted files are refused. |
+| `.dst`, `.exp` | Existing embroidery files, opened as **stitch-level** designs: one running-stitch object per colour block, every needle drop kept as is. You can move, scale, rotate, mirror, recolour, delete, reorder and *Arrange → Break apart*, but not re-edit the shapes (stitch types, density, … are not recoverable from a stitch file). |
+| `.embproj` | Your own project: fully editable |
+| `.png .jpg .webp .gif .bmp` | Trace image dialog |
+
+`.emb` (Bernina) is not supported; DST export is not built (the machine uses EXP).
+
+### Look: dark / light, fabric colour
+
+The 🌙 / ☀ button next to the language selector switches the theme (remembered; the first start follows your system). **Fabric** in the toolbar sets the colour of the embroidery area, so you can preview threads on your real fabric. It is only a preview, it never goes into the machine files, and it is saved in projects.
+
 ### What the SVG import understands
 Paths, rect, circle, ellipse, line, polyline, polygon; groups and transforms; colours from
 attributes, `style` and CSS classes; mm/in/px units; `fill-rule` (non-zero and even-odd). Closed shapes with a fill become
@@ -66,7 +82,7 @@ CorelDRAW: export as SVG (File → Export).
 
 ### Pictures (Trace image)
 
-**File → Trace image…** (or drop a PNG / JPG / WEBP / GIF onto the window) turns a logo or a drawing into stitches. Everything runs offline in the page, no library needed.
+**File → Open…** with a PNG / JPG / WEBP / GIF (or drop it onto the window) turns a logo or a drawing into stitches. Everything runs offline in the page, no library needed.
 
 1. The colours are reduced to the number you choose (anti-aliasing and JPEG noise are cleaned up, the background is detected from the border and ignored).
 2. **Areas and lines (automatic):** big shapes become filled areas (with an outline), thin strokes become single *centre lines* stitched as running stitch or narrow satin. "Lines thinner than" decides where the border is; "Smallest detail" drops specks and closes gaps too narrow to stitch.
@@ -114,6 +130,7 @@ src/core/      stitch engine, no browser code, fully unit-tested
   ops.ts         duplicate / mirror / rotate, colour merging (overlap-safe), object boxes
   shapes.ts      rectangle, ellipse, polygon, star outlines
 src/text/      layout.ts (opentype.js text -> outlines, bend), fonts.ts (bundled woff fonts)
+src/import/*.ts     DST/EXP stitch readers, PDF/AI reader and converter
 src/svg/import.ts   SVG -> millimetre paths (uses the browser's own SVG geometry)
 src/ui/        stage.ts (hoop view, tools), panels.ts, menu.ts, dialog.ts, actions.ts (all commands)
 src/state.ts   shared state, undo/redo, project files; main.ts wiring, style.css

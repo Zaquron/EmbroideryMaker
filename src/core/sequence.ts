@@ -58,7 +58,7 @@ export function objectRuns(obj: EmbObject, paths: Path[]): Pt[][] {
       runs.push(generateSatin(path, p.satinWidth, p.density, p.pullComp));
     }
   } else {
-    for (const path of paths) if (path.pts.length >= 2) runs.push(generateRun(path, p.stitchLength));
+    for (const path of paths) if (path.pts.length >= 2) runs.push(p.exact ? path.pts : generateRun(path, p.stitchLength));
   }
   return runs.filter((r) => r.length >= 2);
 }
@@ -135,8 +135,9 @@ export function buildStitches(design: Design): StitchResult {
     cmds.push({ kind, x, y, thread, obj });
   };
 
-  const lockOut = (obj: number) => {
-    if (!lastWasStitch) return;
+  /** `skip`: imported machine stitches already carry their own tie stitches. */
+  const lockOut = (obj: number, skip = false) => {
+    if (!lastWasStitch || skip) return;
     move('stitch', cx - dirX * LOCK, cy - dirY * LOCK, obj);
     move('stitch', cx + dirX * LOCK, cy + dirY * LOCK, obj);
   };
@@ -152,8 +153,10 @@ export function buildStitches(design: Design): StitchResult {
     move('stitch', sx, sy, obj);
   };
 
+  let prevExact = false;
   for (const obj of design.objects) {
     if (!obj.enabled) continue;
+    const exact = !!obj.params.exact;
     const paths = transformPaths(obj.paths, design.scale, design.offset.x, design.offset.y);
     const parts: { color: string; runs: (from: Pt) => Pt[][]; route: boolean; outline: boolean }[] = [
       { color: obj.color, runs: () => objectRuns(obj, paths), route: obj.type === 'fill', outline: false },
@@ -169,7 +172,7 @@ export function buildStitches(design: Design): StitchResult {
       const newThread = thread < 0 || threads[thread].color.toLowerCase() !== part.color.toLowerCase();
       if (newThread) {
         if (thread >= 0) {
-          lockOut(obj.id);
+          lockOut(obj.id, prevExact);
           threads.push({ color: part.color, name: colorName(part.color) });
           thread = threads.length - 1;
           cmds.push({ kind: 'color', x: cx, y: cy, thread, obj: obj.id });
@@ -184,14 +187,14 @@ export function buildStitches(design: Design): StitchResult {
         const start = run[0];
         const gap = dist({ x: cx, y: cy }, start);
         const sameObjectFollow = started && !(newThread && i === 0) && lastWasStitch;
-        const connect = sameObjectFollow && gap <= TRAVEL_MAX;
+        const connect = sameObjectFollow && gap <= TRAVEL_MAX && !exact;
         // inside one filled shape, travel through the solid area instead of jumping across holes/gaps
         const here = { x: cx, y: cy };
         const rule = obj.params.fillRule;
         const route =
-          !connect && sameObjectFollow && part.route
+          !connect && !exact && sameObjectFollow && part.route
             ? (routeInside(paths, here, start, rule) ?? routeGrid(paths, here, start, rule) ?? routeAlongOutline(paths, here, start) ?? routeViaOutline(paths, here, start, rule))
-            : !connect && sameObjectFollow && part.outline && !obj.params.outlineColor
+            : !connect && !exact && sameObjectFollow && part.outline && !obj.params.outlineColor
               ? routeGrid(paths, here, start, rule, 40) // same-colour outline: hop through the fill (barely visible) instead of a loose thread
               : null;
         if (connect) {
@@ -199,16 +202,17 @@ export function buildStitches(design: Design): StitchResult {
         } else if (route) {
           for (const q of route) move('stitch', q.x, q.y, obj.id);
         } else {
-          lockOut(obj.id);
+          lockOut(obj.id, exact);
           move('jump', start.x, start.y, obj.id);
-          lockIn(run[1], obj.id);
+          if (!exact) lockIn(run[1], obj.id);
         }
         started = true;
         for (let k = 1; k < run.length; k++) move('stitch', run[k].x, run[k].y, obj.id);
       });
     }
+    prevExact = exact;
   }
-  lockOut(-1);
+  lockOut(-1, prevExact);
 
   let bb: StitchResult['bbox'] = null;
   for (const c of cmds) {

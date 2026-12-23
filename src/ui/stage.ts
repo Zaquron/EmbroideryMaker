@@ -1,3 +1,4 @@
+import { luminance } from './theme';
 import { HOOP } from '../core/types';
 import { translateObjects } from '../core/ops';
 import { checkpoint, recomputeSoon, state, subscribe } from '../state';
@@ -79,8 +80,14 @@ export class Stage {
     const { ctx } = this;
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#e5e7eb';
+    const dark = document.documentElement.dataset.theme === 'dark';
+    ctx.fillStyle = dark ? '#0f1115' : '#e5e7eb';
     ctx.fillRect(0, 0, this.w, this.h);
+    const fabricLight = luminance(state.fabric) > 0.4;
+    // grid and labels follow the fabric so they stay readable on dark cloth
+    const gridMinor = fabricLight ? 'rgba(0,0,0,0.09)' : 'rgba(255,255,255,0.14)';
+    const gridMajor = fabricLight ? 'rgba(0,0,0,0.26)' : 'rgba(255,255,255,0.38)';
+    const hoopInk = fabricLight ? '#6b7280' : '#cbd5e1';
 
     const res = state.result;
     const out =
@@ -92,9 +99,9 @@ export class Stage {
     const hy = this.sy(-HOOP.height / 2);
     const hw = HOOP.width * this.view.zoom;
     const hh = HOOP.height * this.view.zoom;
-    ctx.fillStyle = '#fdfdfb';
+    ctx.fillStyle = state.fabric;
     ctx.fillRect(hx, hy, hw, hh);
-    ctx.strokeStyle = '#e8eaee';
+    ctx.strokeStyle = gridMinor;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = 0; state.showGrid && x <= HOOP.width / 2; x += 10) {
@@ -110,17 +117,17 @@ export class Stage {
       }
     }
     ctx.stroke();
-    ctx.strokeStyle = '#b9bec8';
+    ctx.strokeStyle = gridMajor;
     ctx.beginPath();
     ctx.moveTo(this.sx(0), hy);
     ctx.lineTo(this.sx(0), hy + hh);
     ctx.moveTo(hx, this.sy(0));
     ctx.lineTo(hx + hw, this.sy(0));
     ctx.stroke();
-    ctx.strokeStyle = out ? '#dc2626' : '#6b7280';
+    ctx.strokeStyle = out ? '#ef4444' : hoopInk;
     ctx.lineWidth = out ? 3 : 2;
     ctx.strokeRect(hx, hy, hw, hh);
-    ctx.fillStyle = out ? '#dc2626' : '#6b7280';
+    ctx.fillStyle = out ? '#ef4444' : hoopInk;
     ctx.font = '11px system-ui, sans-serif';
     ctx.fillText(t('hoop {0} × {1} mm', HOOP.width, HOOP.height), hx + 6, hy + hh - 6);
 
@@ -143,7 +150,7 @@ export class Stage {
         }
         if (state.showJumps) {
           ctx.save();
-          ctx.strokeStyle = '#9ca3af';
+          ctx.strokeStyle = fabricLight ? '#9ca3af' : '#cbd5e1';
           ctx.lineWidth = 1;
           ctx.setLineDash([3, 3]);
           ctx.beginPath();

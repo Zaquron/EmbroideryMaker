@@ -2,6 +2,7 @@ import './style.css';
 import { HOOP, HOOPS, setHoop } from './core/types';
 import { checkpoint, designSize, emit, recomputeNow, state, subscribe } from './state';
 import { Stage } from './ui/stage';
+import { initTheme, refreshThemeText } from './ui/theme';
 import { initPanels } from './ui/panels';
 import * as A from './ui/actions';
 import { initMenuBar, polygonOptions } from './ui/menu';
@@ -17,7 +18,7 @@ const refreshMenus = initMenuBar($('menubar'));
 const loadSvgText = A.loadSvgText;
 
 // ------------------------------------------------------------ loading
-$('btn-open').addEventListener('click', A.openSvg);
+$('btn-open').addEventListener('click', A.openAny);
 
 void restoreUserFonts();
 
@@ -26,8 +27,10 @@ const langSel = $<HTMLSelectElement>('lang');
 for (const l of LANGS) langSel.add(new Option(l.name, l.id));
 setLang(detectLang());
 langSel.value = detectLang();
+initTheme();
 langSel.addEventListener('change', () => {
   setLang(langSel.value as Lang);
+  refreshThemeText();
   emit('structure');
   recomputeNow();
 });
@@ -63,15 +66,7 @@ window.addEventListener('drop', async (e) => {
   $('stage').classList.remove('dropping');
   const f = e.dataTransfer?.files?.[0];
   if (!f) return;
-  if (/\.embproj$/i.test(f.name)) {
-    try {
-      (await import('./state')).loadProject(await f.text());
-      emit('fitview');
-    } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
-    }
-  } else if (A.isImageFile(f)) A.openImageFile(f);
-  else loadSvgText(await f.text(), f.name);
+  await A.openFile(f);
 });
 
 // ------------------------------------------------------------ toolbar
@@ -260,7 +255,7 @@ window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (ctrl) {
     const map: Record<string, () => void> = {
-      z: e.shiftKey ? A.redo : A.undo, y: A.redo, o: A.openSvg, s: A.saveProject, e: () => void A.exportUsb(),
+      z: e.shiftKey ? A.redo : A.undo, y: A.redo, o: A.openAny, s: A.saveProject, e: () => void A.exportUsb(),
       d: A.duplicateSelected, a: A.selectAllObjects, n: A.newDesign,
     };
     if (map[k]) {

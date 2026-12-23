@@ -33,6 +33,8 @@ export interface Params {
   /** Fill only: stitch an outline around the shape after the fill (default on). */
   outline?: boolean;
   outlineType?: 'run' | 'satin';
+  /** Imported machine stitches: every point of every path is one needle drop, nothing is resampled or re-routed. */
+  exact?: boolean;
   /** Satin outline width in mm. */
   outlineWidth?: number;
   /** Outline thread colour; empty = same as the fill. */

@@ -30,6 +30,8 @@ export const state = {
   /** Settings for newly drawn objects. */
   draw: { color: '#1565c0', type: 'fill' as 'fill' | 'satin' | 'run', sides: 6, star: false },
   name: 'DESIGN1',
+  /** Fabric colour of the preview (not part of the machine files). */
+  fabric: '#fdfdfb',
   messages: [] as string[],
 };
 
@@ -170,7 +172,7 @@ export function serializeProject(): string {
     const f = id ? userFontData(id) : undefined;
     if (id && f && !fonts[id]) fonts[id] = { name: f.name, data: toBase64(f.data) };
   }
-  return JSON.stringify({ format: 'bernette-embroidery-maker', version: 1, name: state.name, hoop: { ...HOOP }, fonts, design: state.design });
+  return JSON.stringify({ format: 'bernette-embroidery-maker', version: 1, name: state.name, hoop: { ...HOOP }, fabric: state.fabric, fonts, design: state.design });
 }
 
 export function loadProject(text: string): void {
@@ -192,6 +194,11 @@ export function loadProject(text: string): void {
   if (hp) setHoop(hp.width, hp.height);
   state.design = j.design as Design;
   state.name = String(j.name ?? 'DESIGN1');
+  if (typeof j.fabric === 'string' && /^#[0-9a-f]{6}$/i.test(j.fabric)) {
+    state.fabric = j.fabric;
+    const fi = document.getElementById('fabric') as HTMLInputElement | null;
+    if (fi) fi.value = j.fabric;
+  }
   state.selectedId = state.design.objects[0]?.id ?? null;
   state.messages = [];
   state.playing = false;

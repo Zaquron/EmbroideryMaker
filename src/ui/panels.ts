@@ -1,6 +1,6 @@
 import type { EmbObject, Params, StitchType } from '../core/types';
 import { checkpoint, recomputeNow, recomputeSoon, selected, state, subscribe } from '../state';
-import { deleteSelected, duplicateSelected, moveInOrder, openTextDialog, selectObject, selectedBox, setSelectedBox, setSelectedType } from './actions';
+import { breakApartSelected, deleteSelected, duplicateSelected, moveInOrder, openTextDialog, selectObject, selectedBox, setSelectedBox, setSelectedType } from './actions';
 import { t } from '../i18n';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -69,10 +69,14 @@ export function initPanels(): void {
         recomputeSoon();
         renderList();
       }),
-      selectRow('Stitch type', o.type, [['fill', 'Fill (area)'], ['satin', 'Satin (column)'], ['run', 'Running stitch']], (v) => {
-        setSelectedType(v as StitchType);
-      }),
     );
+    if (!o.params.exact) {
+      box.append(
+        selectRow('Stitch type', o.type, [['fill', 'Fill (area)'], ['satin', 'Satin (column)'], ['run', 'Running stitch']], (v) => {
+          setSelectedType(v as StitchType);
+        }),
+      );
+    }
     const b = selectedBox();
     if (b) {
       const f = (n: number) => Math.round(n * 100) / 100;
@@ -104,6 +108,19 @@ export function initPanels(): void {
       eb.textContent = t('Edit text…');
       eb.addEventListener('click', () => openTextDialog());
       box.append(eb);
+    }
+    if (o.params.exact) {
+      const info = document.createElement('p');
+      info.className = 'hint';
+      info.textContent = t('Imported stitches are kept exactly as stored. Resizing changes the stitch spacing.');
+      box.append(info);
+      if (o.paths.length > 1) {
+        const bb = document.createElement('button');
+        bb.textContent = t('Break apart ({0} pieces)', o.paths.length);
+        bb.addEventListener('click', () => breakApartSelected());
+        box.append(bb);
+      }
+      return;
     }
     if (o.type === 'fill') {
       box.append(

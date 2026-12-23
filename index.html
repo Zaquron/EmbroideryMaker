@@ -6,13 +6,15 @@
   <title>Embroidery Maker for bernette Chicago 7</title>
 </head>
 <body>
-  <div id="topbar"><nav id="menubar"></nav><label id="langbox" title="Language"><span aria-hidden="true">🌐</span> <select id="lang"></select></label></div>
+  <div id="topbar"><nav id="menubar"></nav><button id="themebtn" type="button" data-i18n-title="Switch to dark mode">🌙</button><label id="langbox" title="Language"><span aria-hidden="true">🌐</span> <select id="lang"></select></label></div>
   <header id="toolbar">
     <div class="group">
-      <button id="btn-open" data-i18n-title="Open an SVG drawing (Ctrl+O)" data-i18n="Open SVG…">Open SVG…</button>
+      <button id="btn-open" data-i18n-title="Open a drawing, picture, stitch file or project (Ctrl+O)" data-i18n="Open…">Open…</button>
       <button id="btn-undo" data-i18n-title="Undo (Ctrl+Z)">↶</button>
       <button id="btn-redo" data-i18n-title="Redo (Ctrl+Y)">↷</button>
-      <input type="file" id="file" accept=".svg,image/svg+xml" hidden />
+          </div>
+    <div class="group">
+      <label id="fabricbox"><span data-i18n="Fabric">Fabric</span> <input id="fabric" type="color" value="#fdfdfb" data-i18n-title="Fabric colour (preview only)" /> <span id="fabric-presets" class="presets"></span></label>
     </div>
     <div class="group">
       <label><span data-i18n="Hoop">Hoop</span> <select id="hoop" data-i18n-title="Hoop / embroidery area"></select></label>
@@ -58,7 +60,7 @@
         <button id="btn-fitview" data-i18n-title="Zoom to the hoop" data-i18n="Fit view">Fit view</button>
         <label><input type="checkbox" id="chk-jumps" /> <span data-i18n="show jumps">show jumps</span></label>
       </div>
-      <div id="drop-hint"><span data-i18n="Drop an SVG or picture file here">Drop an SVG or picture file here</span><br /><small data-i18n="or use File → Open SVG… / Trace image…">or use File → Open SVG… / Trace image…</small></div>
+      <div id="drop-hint"><span data-i18n="Drop a file here">Drop a file here</span><br /><small data-i18n="SVG, AI, PDF, DST, EXP, picture or project — or use File → Open…">SVG, AI, PDF, DST, EXP, picture or project — or use File → Open…</small></div>
     </section>
 
     <aside id="side">
