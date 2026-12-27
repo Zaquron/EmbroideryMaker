@@ -4,8 +4,10 @@
  * Supported: paths (m l c v y h re), fills and strokes (even-odd too), RGB / Gray / CMYK / ICC / Separation /
  * DeviceN colours, q/Q/cm, Form XObjects. Ignored with a warning: text, images, gradients, clipping.
  */
+import { t } from '../i18n';
 import { importSvg, type ImportResult } from '../svg/import';
-import { Kw, Lexer, Name, PdfDoc, Stream, type Dict, type PdfValue } from './pdf';
+import { parsePs, runPs } from './psfunc';
+import { Kw, Lexer, Name, PdfDoc, Ref, Stream, type Dict, type PdfValue } from './pdf';
 
 type M = [number, number, number, number, number, number];
 const mul = (a: M, b: M): M => [
@@ -40,6 +42,8 @@ interface GState {
   lw: number;
   cap: number;
   join: number;
+  fillAlpha: number;
+  strokeAlpha: number;
 }
 
 export class AiError extends Error {
@@ -72,9 +76,16 @@ export async function aiToSvg(bytes: Uint8Array): Promise<{ svg: string; warning
   const x1 = Math.max(bx[0], bx[2]);
   const y0 = Math.min(bx[1], bx[3]);
   const y1 = Math.max(bx[1], bx[3]);
-  const W = x1 - x0;
-  const H = y1 - y0;
-  const base: M = [1, 0, 0, -1, -x0, y1];
+  const rotate = (((doc.num(page.Rotate) % 360) + 360) % 360) as 0 | 90 | 180 | 270;
+  const W = rotate % 180 ? y1 - y0 : x1 - x0;
+  const H = rotate % 180 ? x1 - x0 : y1 - y0;
+  // PDF space (y up) -> the page as a viewer shows it (y down)
+  const base: M =
+    rotate === 90 ? [0, 1, 1, 0, -y0, -x0]
+    : rotate === 180 ? [-1, 0, 0, 1, x1, -y0]
+    : rotate === 270 ? [0, -1, -1, 0, y1, x1]
+    : [1, 0, 0, -1, -x0, y1];
+  const unit = doc.num(page.UserUnit, 1) || 1;
 
   // page content
   const contents: Uint8Array[] = [];
@@ -109,136 +120,18 @@ export async function aiToSvg(bytes: Uint8Array): Promise<{ svg: string; warning
       const x = comps[0] ?? 0;
       vals = c0.map((a, i) => a + Math.pow(x, n) * ((c1[i] ?? 1) - a));
     } else if (ft === 4 && fn instanceof Stream) {
-      vals = await_ps(fn, comps, alt.n);
+      const prog = programs.get(fn);
+      if (prog) vals = runPs(prog, comps, alt.n);
     }
     if (!vals) {
-      warnings.add('Spot colour approximated.');
-      const t = comps[0] ?? 1;
-      return hex(1 - t * 0.6, 1 - t * 0.6, 1 - t * 0.6);
+      warnings.add(t('Spot colour approximated.'));
+      const tint = comps[0] ?? 1;
+      return hex(1 - tint * 0.6, 1 - tint * 0.6, 1 - tint * 0.6);
     }
     return csColor(alt, vals);
   };
 
-  const psCache = new Map<Stream, string[]>();
-  const psProgs = new Map<Stream, Uint8Array>();
-  // type 4 functions need decoded data; pre-decode lazily before interpreting
-  const await_ps = (fn: Stream, comps: number[], nOut: number): number[] | undefined => {
-    const data = psProgs.get(fn);
-    if (!data) return undefined;
-    let toks = psCache.get(fn);
-    if (!toks) {
-      toks = new TextDecoder('latin1').decode(data).replace(/[{}]/g, ' $& ').split(/\s+/).filter(Boolean);
-      psCache.set(fn, toks);
-    }
-    const stack = [...comps];
-    const run = (from: number): number => {
-      let i = from;
-      while (i < toks!.length) {
-        const t = toks![i];
-        if (t === '{') {
-          i++;
-          continue;
-        }
-        if (t === '}') return i + 1;
-        const n = parseFloat(t);
-        if (!Number.isNaN(n)) stack.push(n);
-        else if (t === 'dup') stack.push(stack[stack.length - 1]);
-        else if (t === 'pop') stack.pop();
-        else if (t === 'exch') {
-          const a = stack.pop()!;
-          const b = stack.pop()!;
-          stack.push(a, b);
-        } else if (t === 'copy') {
-          const k = stack.pop()!;
-          stack.push(...stack.slice(stack.length - k));
-        } else if (t === 'index') {
-          const k = stack.pop()!;
-          stack.push(stack[stack.length - 1 - k]);
-        } else if (t === 'roll') {
-          const j = stack.pop()!;
-          const nn = stack.pop()!;
-          const seg = stack.splice(stack.length - nn, nn);
-          const r = ((j % nn) + nn) % nn;
-          stack.push(...seg.slice(nn - r), ...seg.slice(0, nn - r));
-        } else if (['add', 'sub', 'mul', 'div', 'exp', 'atan', 'mod', 'idiv'].includes(t)) {
-          const b = stack.pop()!;
-          const a = stack.pop()!;
-          stack.push(t === 'add' ? a + b : t === 'sub' ? a - b : t === 'mul' ? a * b : t === 'div' ? a / (b || 1) : t === 'exp' ? Math.pow(a, b) : t === 'mod' ? a % b : t === 'idiv' ? Math.trunc(a / b) : Math.atan2(a, b));
-        } else if (['neg', 'abs', 'sqrt', 'sin', 'cos', 'ln', 'log', 'cvi', 'cvr', 'floor', 'ceiling', 'round', 'truncate'].includes(t)) {
-          const a = stack.pop()!;
-          stack.push(t === 'neg' ? -a : t === 'abs' ? Math.abs(a) : t === 'sqrt' ? Math.sqrt(a) : t === 'sin' ? Math.sin((a * Math.PI) / 180) : t === 'cos' ? Math.cos((a * Math.PI) / 180) : t === 'ln' ? Math.log(a) : t === 'log' ? Math.log10(a) : t === 'floor' ? Math.floor(a) : t === 'ceiling' ? Math.ceil(a) : t === 'round' ? Math.round(a) : t === 'cvi' || t === 'truncate' ? Math.trunc(a) : a);
-        } else if (['eq', 'ne', 'gt', 'ge', 'lt', 'le'].includes(t)) {
-          const b = stack.pop()!;
-          const a = stack.pop()!;
-          stack.push(+(t === 'eq' ? a === b : t === 'ne' ? a !== b : t === 'gt' ? a > b : t === 'ge' ? a >= b : t === 'lt' ? a < b : a <= b));
-        } else if (t === 'true') stack.push(1);
-        else if (t === 'false') stack.push(0);
-        else if (t === 'if' || t === 'ifelse') {
-          /* handled below via block skipping */
-        }
-        i++;
-      }
-      return i;
-    };
-    // minimal support for { } blocks: execute straight-line code; conditionals are evaluated by block selection
-    const exec = (from: number): number => {
-      let i = from;
-      const blocks: [number, number][] = [];
-      const start = i;
-      void start;
-      while (i < toks!.length) {
-        const t = toks![i];
-        if (t === '{') {
-          // find matching }
-          let depth = 1;
-          let j = i + 1;
-          while (j < toks!.length && depth) {
-            if (toks![j] === '{') depth++;
-            else if (toks![j] === '}') depth--;
-            j++;
-          }
-          blocks.push([i + 1, j - 1]);
-          i = j;
-          continue;
-        }
-        if (t === '}') return i + 1;
-        if (t === 'if') {
-          const cond = stack.pop();
-          const b = blocks.pop();
-          if (b && cond) execRange(b[0], b[1]);
-        } else if (t === 'ifelse') {
-          const cond = stack.pop();
-          const b2 = blocks.pop();
-          const b1 = blocks.pop();
-          const b = cond ? b1 : b2;
-          if (b) execRange(b[0], b[1]);
-        } else {
-          // run a single token through the simple evaluator
-          const save = toks!;
-          toks = [t];
-          run(0);
-          toks = save;
-        }
-        i++;
-      }
-      return i;
-    };
-    const execRange = (a: number, b: number): void => {
-      const save = toks!;
-      toks = save.slice(a, b);
-      psCache.set(fn, save);
-      exec(0);
-      toks = save;
-    };
-    try {
-      toks = psCache.get(fn)!;
-      exec(toks.indexOf('{') + 1 > 0 ? toks.indexOf('{') + 1 : 0);
-    } catch {
-      return undefined;
-    }
-    const res = stack.slice(-nOut);
-    return res.length === nOut && res.every(Number.isFinite) ? res : undefined;
-  };
+  const programs = new Map<Stream, NonNullable<ReturnType<typeof parsePs>>>();
 
   const csColor = (cs: CS, v: number[]): string => {
     switch (cs.kind) {
@@ -253,7 +146,7 @@ export async function aiToSvg(bytes: Uint8Array): Promise<{ svg: string; warning
       case 'lab':
         return '#808080';
       default:
-        warnings.add('Pattern or gradient fills are replaced by a flat colour.');
+        warnings.add(t('Pattern or gradient fills are replaced by a flat colour.'));
         return '#808080';
     }
   };
@@ -295,7 +188,7 @@ export async function aiToSvg(bytes: Uint8Array): Promise<{ svg: string; warning
     return GRAY;
   };
 
-  const initial = (): GState => ({ ctm: base, fill: '#000000', stroke: '#000000', fillCS: GRAY, strokeCS: GRAY, lw: 1, cap: 0, join: 0 });
+  const initial = (): GState => ({ ctm: base, fill: '#000000', stroke: '#000000', fillCS: GRAY, strokeCS: GRAY, lw: 1, cap: 0, join: 0, fillAlpha: 1, strokeAlpha: 1 });
 
   /** Pre-decode every function stream reachable from colour spaces so evaluation stays synchronous. */
   const prepareFns = async (res: Dict | undefined): Promise<void> => {
@@ -305,8 +198,23 @@ export async function aiToSvg(bytes: Uint8Array): Promise<{ svg: string; warning
       const a = doc.array(v);
       if (!a) continue;
       const fn = doc.get(a[3]);
-      if (fn instanceof Stream && doc.num(fn.dict.FunctionType, -1) === 4) psProgs.set(fn, await doc.streamData(fn));
+      if (fn instanceof Stream && doc.num(fn.dict.FunctionType, -1) === 4) {
+        const prog = parsePs(new TextDecoder('latin1').decode(await doc.streamData(fn)));
+        if (prog) programs.set(fn, prog);
+      }
     }
+  };
+
+  // layers switched off in the file (optional content) are not part of the artwork
+  const ocConfig = doc.dict(doc.dict(doc.catalog()?.OCProperties)?.D);
+  const hidden = new Set((doc.array(ocConfig?.OFF) ?? []).filter((r): r is Ref => r instanceof Ref).map((r) => r.num));
+  const isHidden = (v: PdfValue | undefined): boolean => {
+    if (v instanceof Ref && hidden.has(v.num)) return true;
+    const d = doc.dict(v);
+    if (!d || doc.name(d.Type) !== 'OCMD') return false;
+    const members = doc.get(d.OCGs);
+    const list = Array.isArray(members) ? members : [d.OCGs];
+    return list.length > 0 && list.every((m) => m instanceof Ref && hidden.has(m.num));
   };
 
   let opCount = 0;
@@ -320,8 +228,9 @@ export async function aiToSvg(bytes: Uint8Array): Promise<{ svg: string; warning
     let d: string[] = [];
     let cur: [number, number] = [0, 0];
     let start: [number, number] = [0, 0];
-    let evenOdd = false;
     let clipPending = false;
+    const marked: boolean[] = []; // one entry per open marked-content section: true = hidden layer
+    let pathPts: [number, number][] = [];
     const num = (i: number): number => {
       const v = stack[i];
       return typeof v === 'number' ? v : 0;
@@ -329,10 +238,13 @@ export async function aiToSvg(bytes: Uint8Array): Promise<{ svg: string; warning
     const tp = (x: number, y: number): [number, number] => [gs.ctm[0] * x + gs.ctm[2] * y + gs.ctm[4], gs.ctm[1] * x + gs.ctm[3] * y + gs.ctm[5]];
     const P = (x: number, y: number): string => {
       const [a, b] = tp(x, y);
+      pathPts.push([a, b]);
       return `${f(a)} ${f(b)}`;
     };
     const paint = (fill: boolean, stroke: boolean, eo: boolean): void => {
-      if (d.length && (fill || stroke)) {
+      fill &&= gs.fillAlpha > 0;
+      stroke &&= gs.strokeAlpha > 0;
+      if (d.length && (fill || stroke) && !marked.includes(true)) {
         const sc = Math.sqrt(Math.abs(gs.ctm[0] * gs.ctm[3] - gs.ctm[1] * gs.ctm[2]));
         const attrs = [
           fill ? `fill="${gs.fill}"${eo ? ' fill-rule="evenodd"' : ''}` : 'fill="none"',
@@ -340,12 +252,26 @@ export async function aiToSvg(bytes: Uint8Array): Promise<{ svg: string; warning
         ];
         out.push(`<path d="${d.join(' ')}" ${attrs.join(' ')}/>`);
       }
-      d = [];
-    };
-    const endPath = (): void => {
-      if (clipPending) warnings.add('Clipping masks are ignored.');
+      if (clipPending) checkClip();
       clipPending = false;
       d = [];
+      pathPts = [];
+    };
+    /** Illustrator and browsers clip to the page itself all the time; only warn about clips that can cut something off. */
+    const checkClip = (): void => {
+      const xs = pathPts.map((q) => q[0]);
+      const ys = pathPts.map((q) => q[1]);
+      const lo = [Math.min(...xs), Math.min(...ys)];
+      const hi = [Math.max(...xs), Math.max(...ys)];
+      const isRect = !d.some((c) => c.startsWith('C')) && pathPts.every(([x, y]) => (Math.abs(x - lo[0]) < 0.1 || Math.abs(x - hi[0]) < 0.1) && (Math.abs(y - lo[1]) < 0.1 || Math.abs(y - hi[1]) < 0.1));
+      const coversPage = lo[0] <= 1 && lo[1] <= 1 && hi[0] >= W - 1 && hi[1] >= H - 1;
+      if (pathPts.length && !(isRect && coversPage)) warnings.add(t('Clipping masks are ignored.'));
+    };
+    const endPath = (): void => {
+      if (clipPending) checkClip();
+      clipPending = false;
+      d = [];
+      pathPts = [];
     };
     const setColor = (isFill: boolean, n: number): void => {
       const cs = isFill ? gs.fillCS : gs.strokeCS;
@@ -447,8 +373,29 @@ export async function aiToSvg(bytes: Uint8Array): Promise<{ svg: string; warning
         case 'W':
         case 'W*':
           clipPending = true;
-          evenOdd = op === 'W*';
-          void evenOdd;
+          break;
+        case 'gs': {
+          const nm = stack[0] instanceof Name ? (stack[0] as Name).name : '';
+          const eg = doc.dict(doc.dict(res.ExtGState)?.[nm]);
+          if (!eg) break;
+          if (eg.LW !== undefined) gs.lw = doc.num(eg.LW, gs.lw);
+          if (eg.LC !== undefined) gs.cap = doc.num(eg.LC, gs.cap);
+          if (eg.LJ !== undefined) gs.join = doc.num(eg.LJ, gs.join);
+          if (eg.ca !== undefined) gs.fillAlpha = doc.num(eg.ca, 1);
+          if (eg.CA !== undefined) gs.strokeAlpha = doc.num(eg.CA, 1);
+          break;
+        }
+        case 'BMC':
+          marked.push(false);
+          break;
+        case 'BDC': {
+          const tag = stack[0] instanceof Name ? (stack[0] as Name).name : '';
+          const prop = stack[1] instanceof Name ? doc.dict(res.Properties)?.[(stack[1] as Name).name] : undefined;
+          marked.push(tag === 'OC' && isHidden(prop));
+          break;
+        }
+        case 'EMC':
+          marked.pop();
           break;
         case 'g':
           gs.fillCS = GRAY;
@@ -499,14 +446,14 @@ export async function aiToSvg(bytes: Uint8Array): Promise<{ svg: string; warning
           const xo = doc.dict(res.XObject);
           const nm = stack[0] instanceof Name ? (stack[0] as Name).name : '';
           const target = xo ? doc.get(xo[nm]) : undefined;
-          if (target instanceof Stream) {
+          if (target instanceof Stream && !marked.includes(true) && !isHidden(target.dict.OC)) {
             const st = doc.name(target.dict.Subtype);
             if (st === 'Form') {
               const mat = (doc.array(target.dict.Matrix) ?? [1, 0, 0, 1, 0, 0]).map((q) => doc.num(q)) as M;
               const sub: GState = { ...gs, ctm: mul(mat, gs.ctm) };
               const fres = doc.dict(target.dict.Resources) ?? res;
               await runStream(await doc.streamData(target), fres, sub, depth + 1);
-            } else if (st === 'Image') warnings.add('Embedded pictures are skipped (use Trace image on the picture instead).');
+            } else if (st === 'Image') warnings.add(t('Embedded pictures are skipped (use Trace image on the picture instead).'));
           }
           break;
         }
@@ -515,13 +462,13 @@ export async function aiToSvg(bytes: Uint8Array): Promise<{ svg: string; warning
         case 'TJ':
         case "'":
         case '"':
-          warnings.add('Text is skipped: convert text to outlines in Illustrator (Type → Create Outlines) first.');
+          if (!marked.includes(true)) warnings.add(t('Text is skipped: convert text to outlines in Illustrator (Type → Create Outlines) first.'));
           break;
         case 'sh':
-          warnings.add('Pattern or gradient fills are replaced by a flat colour.');
+          warnings.add(t('Pattern or gradient fills are replaced by a flat colour.'));
           break;
         case 'BI': {
-          warnings.add('Embedded pictures are skipped (use Trace image on the picture instead).');
+          warnings.add(t('Embedded pictures are skipped (use Trace image on the picture instead).'));
           // skip inline image data up to EI
           const b = lx.b;
           let p = lx.pos;
@@ -540,7 +487,7 @@ export async function aiToSvg(bytes: Uint8Array): Promise<{ svg: string; warning
   await runStream(content, res, initial(), 0);
   if (!out.length) throw new AiError('empty', 'no vector shapes found on the first page');
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${f(W * PT)}mm" height="${f(H * PT)}mm" viewBox="0 0 ${f(W)} ${f(H)}">${out.join('')}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${f(W * unit * PT)}mm" height="${f(H * unit * PT)}mm" viewBox="0 0 ${f(W)} ${f(H)}">${out.join('')}</svg>`;
   return { svg, warnings: [...warnings] };
 }
 

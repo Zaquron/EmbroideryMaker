@@ -207,7 +207,10 @@ export function buildStitches(design: Design): StitchResult {
           if (!exact) lockIn(run[1], obj.id);
         }
         started = true;
-        for (let k = 1; k < run.length; k++) move('stitch', run[k].x, run[k].y, obj.id);
+        for (let k = 1; k < run.length; k++) {
+          move('stitch', run[k].x, run[k].y, obj.id);
+          if (exact && dist(run[k - 1], run[k]) < 1e-6) cmds[cmds.length - 1].keep = true;
+        }
       });
     }
     prevExact = exact;

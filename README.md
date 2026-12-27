@@ -13,7 +13,8 @@ Runs entirely in the browser, offline. No installation is needed to *use* it.
 5. Press ▶ (or Space) to preview the stitching.
 6. **File → Save to USB…** writes `NAME.EXP`, `NAME.inf` and `NAME.bmp` into the `EmbF5` folder
    (pick the USB stick or its `EmbF5` folder). Or **Download ZIP** and copy the contents of `EmbF5` yourself.
-   **Save project…** writes an editable `.embproj` file (not for the machine).
+   **Save project…** writes an editable `.embproj` file (not for the machine). The app asks before an edited design
+   that was not saved as a project is thrown away (opening another file, closing the tab).
 
 ### Menus (Creator style)
 | Menu | Contents |
@@ -66,9 +67,9 @@ separated by an overlapping object of another colour, they cannot be merged and 
 | Type | What happens |
 |---|---|
 | `.svg` | Vector drawing → shapes (see below) |
-| `.ai`, `.pdf` | First page, vector paths with fills / strokes (RGB, CMYK, Gray, ICC, spot colours). Illustrator files need "Create PDF Compatible File" (default). Text is skipped: use Type → Create Outlines. Pictures, gradients (flat colour) and clipping masks are not supported. Encrypted files are refused. |
-| `.dst`, `.exp` | Existing embroidery files, opened as **stitch-level** designs: one running-stitch object per colour block, every needle drop kept as is. You can move, scale, rotate, mirror, recolour, delete, reorder and *Arrange → Break apart*, but not re-edit the shapes (stitch types, density, … are not recoverable from a stitch file). |
-| `.embproj` | Your own project: fully editable |
+| `.ai`, `.pdf` | First page, vector paths with fills / strokes (RGB, CMYK, Gray, ICC, spot colours); page rotation is applied and hidden layers are skipped. Illustrator files need "Create PDF Compatible File" (default). Text is skipped: use Type → Create Outlines. Pictures, gradients (flat colour) and clipping masks are not supported. Encrypted files are refused. |
+| `.dst`, `.exp` | Existing embroidery files, opened as **stitch-level** designs: one running-stitch object per colour block, every needle drop kept as is (thread-trim commands are dropped: the app's EXP files have none). They are **not resized** when too large for the hoop: shrinking packs the stitches closer. You can move, scale, rotate, mirror, recolour, delete, reorder and *Arrange → Break apart*, but not re-edit the shapes (stitch types, density, … are not recoverable from a stitch file). |
+| `.embproj` | Your own project: fully editable. *Insert file* adds its objects to the current design. |
 | `.png .jpg .webp .gif .bmp` | Trace image dialog |
 
 `.emb` (Bernina) is not supported; DST export is not built (the machine uses EXP).
@@ -148,7 +149,7 @@ samples/sample.svg
   through the solid area (shortest interior path, kept away from the edge) and only uses the outline as a last resort. Jumps remain between separate pieces, e.g. between letters or
   objects, where the machine does not cut: trim those threads by hand.
 * Text and shapes are filled or outlined only (no satin text, no per-letter colours).
-* No manual point-by-point digitizing of stitches, no import of existing .EXP files, no appliqué.
+* No manual point-by-point digitizing of stitches, no appliqué. DST / EXP files cannot be turned back into editable shapes.
 * Satin columns wider than 7 mm are not reliable on the machine.
 
 ## Licence

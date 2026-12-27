@@ -204,7 +204,7 @@ function syncStatus(): void {
     add(t('≈ {0} min at 400 spm', minutes));
     if (outsideHoop()) add(t('outside the hoop!'), 'bad');
     else add(t('fits the hoop'), 'good');
-  } else if (!state.design.objects.length) add(t('Open an SVG drawing to begin.'));
+  } else if (!state.design.objects.length) add(t('Open a file or draw a shape to begin.'));
   for (const m of state.messages) add(m, 'msg');
 }
 
@@ -290,3 +290,10 @@ window.addEventListener('keydown', (e) => {
 
 // handy for automated tests
 (window as unknown as { __app: object }).__app = { state, loadSvgText, recompute: recomputeNow, actions: A };
+
+// closing or reloading the tab throws the design away: let the browser ask first
+window.addEventListener('beforeunload', (e) => {
+  if (!state.dirty || !state.design.objects.length) return;
+  e.preventDefault();
+  e.returnValue = '';
+});

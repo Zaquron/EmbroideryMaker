@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countColorChanges, duplicateObject, mergeColorOrder, mergeSimilarColors, mirror, rotateObjects } from '../src/core/ops';
+import { breakApart, countColorChanges, duplicateObject, footprint, mergeColorOrder, mergeSimilarColors, mirror, rotateObjects } from '../src/core/ops';
 import { buildStitches } from '../src/core/sequence';
 import { defaultParams } from '../src/core/types';
 import type { Design, EmbObject } from '../src/core/types';
@@ -41,5 +41,23 @@ describe('transforms', () => {
     const before = d.objects[0].paths[0].pts[0];
     rotateObjects(d, 360);
     expect(d.objects[0].paths[0].pts[0].x).toBeCloseTo(before.x, 6);
+  });
+});
+
+describe('break apart and footprint', () => {
+  const sq = (a: number, b: number) => ({ closed: true, pts: [{ x: a, y: a }, { x: b, y: a }, { x: b, y: b }, { x: a, y: b }] });
+  const obj = (paths: { closed: boolean; pts: { x: number; y: number }[] }[]) => ({ id: 1, name: 'O', color: '#000000', type: 'fill' as const, paths, params: defaultParams('fill'), enabled: true });
+  it('keeps a hole with its outer contour', () => {
+    const ring = { objects: [obj([sq(0, 20), sq(5, 15)])], scale: 1, offset: { x: 0, y: 0 } };
+    expect(breakApart(ring, 1)).toEqual([]);
+    expect(ring.objects[0].paths.length).toBe(2);
+    const two = { objects: [obj([sq(0, 20), sq(5, 15), sq(30, 40)])], scale: 1, offset: { x: 0, y: 0 } };
+    expect(breakApart(two, 1).map((o) => o.paths.length)).toEqual([2, 1]);
+  });
+  it('sees the wide end of a tapered satin', () => {
+    const line = [{ closed: false, pts: [{ x: 0, y: 0 }, { x: 20, y: 0 }] }];
+    const sat = { ...obj(line), type: 'satin' as const, params: { ...defaultParams('satin'), satinWidth: 1, satinWidthEnd: 7 } };
+    const wide = { ...sat, params: { ...sat.params, satinWidth: 7, satinWidthEnd: undefined } };
+    expect(footprint(sat, 1).size).toBe(footprint(wide, 1).size);
   });
 });

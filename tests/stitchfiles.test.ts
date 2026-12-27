@@ -10,8 +10,9 @@ const KIND: Record<number, string> = { 0: 'stitch', 1: 'jump', 5: 'color', 4: 'e
 
 /** pyembroidery's reading of the same files is the reference (it keeps +y = down, the file has +y = up). */
 function compare(dec: ReturnType<typeof readDst>, ref: [number, number, number][]): void {
-  const want = ref.filter((r) => KIND[r[2]]); // trims are not events
-  expect(dec.events.length).toBe(want.length);
+  const want = ref.filter((r) => KIND[r[2]]); // pyembroidery's trims carry no position of their own
+  const events = dec.events.filter((e) => e.kind !== 'trim');
+  expect(events.length).toBe(want.length);
   dec.events.forEach((e, i) => {
     expect(e.kind, `event ${i}`).toBe(KIND[want[i][2]]);
     expect(e.x, `x ${i}`).toBe(want[i][0]);
@@ -53,8 +54,23 @@ describe('stitchesToObjects', () => {
     const res = buildStitches({ objects: imp.objects, scale: 1, offset: { x: 0, y: 0 } });
     const back = stitchesToObjects(readExp(writeExp(res)));
     expect(back.colorBlocks).toBe(imp.colorBlocks);
-    expect(Math.abs(back.stitches - imp.stitches)).toBeLessThanOrEqual(4); // zero-length stitches cannot be written
+    expect(back.stitches).toBe(imp.stitches);
     expect(Math.abs(back.width - imp.width)).toBeLessThan(0.3);
     expect(Math.abs(back.height - imp.height)).toBeLessThan(0.3);
   });
+});
+
+describe('thread trims', () => {
+  for (const [ext, read] of [['exp', readExp], ['dst', readDst]] as const) {
+    it(`${ext.toUpperCase()}: a trim does not move the design, and every needle drop survives a re-export`, () => {
+      const imp = stitchesToObjects(read(fx(`trims.${ext}`)));
+      expect(imp.width).toBeCloseTo(15, 5); // the two "07 00" bytes of an EXP trim are not a movement
+      expect(imp.colorBlocks).toBe(2);
+      expect(imp.objects.map((o) => o.paths.length)).toEqual([4, 4]);
+      const res = buildStitches({ objects: imp.objects, scale: 1, offset: { x: 0, y: 0 } });
+      const back = stitchesToObjects(readExp(writeExp(res)));
+      expect(back.stitches).toBe(imp.stitches);
+      expect(back.width).toBeCloseTo(15, 5);
+    });
+  }
 });

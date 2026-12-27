@@ -75,6 +75,9 @@ export class Stage {
     return { x: (px - this.w / 2) / this.view.zoom + this.view.cx, y: (py - this.h / 2) / this.view.zoom + this.view.cy };
   }
 
+  /** Colour of the shape being drawn, chosen to stay visible on the fabric. */
+  private mark = '#1d4ed8';
+
   // ------------------------------------------------------------ drawing
   draw(): void {
     const { ctx } = this;
@@ -83,11 +86,12 @@ export class Stage {
     const dark = document.documentElement.dataset.theme === 'dark';
     ctx.fillStyle = dark ? '#0f1115' : '#e5e7eb';
     ctx.fillRect(0, 0, this.w, this.h);
-    const fabricLight = luminance(state.fabric) > 0.4;
+    const fabricLight = luminance(state.fabric) > 0.18; // where black and white have equal contrast
     // grid and labels follow the fabric so they stay readable on dark cloth
     const gridMinor = fabricLight ? 'rgba(0,0,0,0.09)' : 'rgba(255,255,255,0.14)';
     const gridMajor = fabricLight ? 'rgba(0,0,0,0.26)' : 'rgba(255,255,255,0.38)';
-    const hoopInk = fabricLight ? '#6b7280' : '#cbd5e1';
+    const hoopInk = fabricLight ? '#374151' : '#e2e8f0';
+    this.mark = fabricLight ? '#1d4ed8' : '#93c5fd';
 
     const res = state.result;
     const out =
@@ -150,7 +154,7 @@ export class Stage {
         }
         if (state.showJumps) {
           ctx.save();
-          ctx.strokeStyle = fabricLight ? '#9ca3af' : '#cbd5e1';
+          ctx.strokeStyle = fabricLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.6)';
           ctx.lineWidth = 1;
           ctx.setLineDash([3, 3]);
           ctx.beginPath();
@@ -184,11 +188,16 @@ export class Stage {
         y0 = Math.min(y0, c.y); y1 = Math.max(y1, c.y);
       }
       if (x0 < Infinity) {
+        const box = [this.sx(x0) - 3, this.sy(y0) - 3, (x1 - x0) * this.view.zoom + 6, (y1 - y0) * this.view.zoom + 6] as const;
+        // dark dashes on a light band: visible on any fabric and also outside the hoop
         ctx.save();
-        ctx.strokeStyle = '#2563eb';
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(...box);
+        ctx.strokeStyle = '#1d4ed8';
         ctx.lineWidth = 1.5;
         ctx.setLineDash([6, 4]);
-        ctx.strokeRect(this.sx(x0) - 3, this.sy(y0) - 3, (x1 - x0) * this.view.zoom + 6, (y1 - y0) * this.view.zoom + 6);
+        ctx.strokeRect(...box);
         ctx.restore();
       }
     }
@@ -198,14 +207,17 @@ export class Stage {
     // needle marker while previewing
     if (n > 0 && n < res.cmds.length) {
       const c = res.cmds[n - 1];
-      ctx.strokeStyle = '#dc2626';
-      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(this.sx(c.x), this.sy(c.y), 6, 0, Math.PI * 2);
       ctx.moveTo(this.sx(c.x) - 10, this.sy(c.y));
       ctx.lineTo(this.sx(c.x) + 10, this.sy(c.y));
       ctx.moveTo(this.sx(c.x), this.sy(c.y) - 10);
       ctx.lineTo(this.sx(c.x), this.sy(c.y) + 10);
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 2;
       ctx.stroke();
     }
   }
@@ -233,7 +245,7 @@ export class Stage {
   private drawOverlay(): void {
     const { ctx } = this;
     ctx.save();
-    ctx.strokeStyle = '#2563eb';
+    ctx.strokeStyle = this.mark;
     ctx.fillStyle = 'rgba(37,99,235,0.12)';
     ctx.lineWidth = 1.5;
     ctx.setLineDash([5, 4]);
@@ -268,7 +280,7 @@ export class Stage {
       ctx.lineTo(this.sx(this.cursor.x), this.sy(this.cursor.y));
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = '#2563eb';
+      ctx.fillStyle = this.mark;
       for (const q of this.poly) ctx.fillRect(this.sx(q.x) - 3, this.sy(q.y) - 3, 6, 6);
     }
     ctx.restore();

@@ -17,6 +17,9 @@ interface Menu {
 
 const has = () => state.design.objects.length > 0;
 const sel = () => state.selectedId !== null && state.design.objects.some((o) => o.id === state.selectedId);
+const selObj = () => state.design.objects.find((o) => o.id === state.selectedId);
+const retypable = () => !!selObj() && !selObj()!.params.exact;
+const splittable = () => (selObj()?.paths.length ?? 0) > 1;
 const isText = () => !!state.design.objects.find((o) => o.id === state.selectedId)?.text;
 const tool = (t: typeof state.tool) => () => {
   state.tool = t;
@@ -83,9 +86,9 @@ export const MENUS: Menu[] = [
       { id: 'merge-sim', label: 'Merge similar colours…', run: A.mergeSimilarDialog, enabled: has },
       { sep: true },
       { id: 'settings', label: 'Stitch settings for all objects…', run: A.stitchSettingsDialog, enabled: has },
-      { id: 'type-fill', label: 'Selected: Fill', run: () => A.setSelectedType('fill'), enabled: sel },
-      { id: 'type-satin', label: 'Selected: Satin', run: () => A.setSelectedType('satin'), enabled: sel },
-      { id: 'type-run', label: 'Selected: Running stitch', run: () => A.setSelectedType('run'), enabled: sel },
+      { id: 'type-fill', label: 'Selected: Fill', run: () => A.setSelectedType('fill'), enabled: retypable },
+      { id: 'type-satin', label: 'Selected: Satin', run: () => A.setSelectedType('satin'), enabled: retypable },
+      { id: 'type-run', label: 'Selected: Running stitch', run: () => A.setSelectedType('run'), enabled: retypable },
       { sep: true },
       { id: 'centre', label: 'Centre design in hoop', run: A.centreDesign, enabled: has },
       { id: 'fit', label: 'Fit design to hoop', run: A.fitDesign, enabled: has },
@@ -99,7 +102,7 @@ export const MENUS: Menu[] = [
       { id: 'rot-cw', label: 'Rotate 90° clockwise', run: () => A.rotateSel(90), enabled: has },
       { id: 'rot-ccw', label: 'Rotate 90° counter-clockwise', run: () => A.rotateSel(-90), enabled: has },
       { id: 'rot', label: 'Rotate…', run: A.rotateDialog, enabled: has },
-      { id: 'break', label: 'Break apart', run: A.breakApartSelected, enabled: sel },
+      { id: 'break', label: 'Break apart', run: A.breakApartSelected, enabled: splittable },
       { sep: true },
       { id: 'o-first', label: 'Stitch first', run: () => A.moveInOrder('front'), enabled: sel },
       { id: 'o-up', label: 'Stitch earlier', run: () => A.moveInOrder('up'), enabled: sel },

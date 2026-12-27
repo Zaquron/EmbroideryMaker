@@ -36,3 +36,31 @@ describe('AI / PDF to SVG', () => {
     await expect(aiToSvg(new Uint8Array([1, 2, 3, 4]))).rejects.toBeInstanceOf(AiError);
   });
 });
+
+describe('AI / PDF: features found by comparing with another renderer', () => {
+  it('line width and caps set through the graphics state (Chromium / Skia PDFs), no false clipping warning', async () => {
+    const { svg, warnings } = await aiToSvg(fx('chrome.pdf'));
+    expect(warnings).toEqual([]);
+    const widths = [...svg.matchAll(/stroke-width="([\d.]+)"/g)].map((m) => Number(m[1])).sort();
+    expect(widths.length).toBe(2);
+    expect(widths[0]).toBeCloseTo(3, 1); // 4 px = 3 pt
+    expect(widths[1]).toBeCloseTo(6, 1); // 8 px = 6 pt
+    expect(svg).toContain('stroke-linecap="round"');
+  });
+  it('rotated page', async () => {
+    const { svg } = await aiToSvg(fx('rotated.pdf'));
+    expect(svg).toContain('viewBox="0 0 224.88 300"');
+  });
+  it('hidden layers are not imported', async () => {
+    const { svg } = await aiToSvg(fx('layers.pdf'));
+    expect(paths(svg).length).toBe(1);
+    expect(svg).toContain('#ff0000');
+    expect(svg).not.toContain('#0000ff');
+  });
+  it('spot colour with a conditional PostScript tint function (values as pdftocairo renders them)', async () => {
+    const { svg } = await aiToSvg(fx('spot4.pdf'));
+    const p = paths(svg);
+    expect(p[0]).toContain('fill="#331ae6"');
+    expect(p[1]).toContain('fill="#4dcc1a"');
+  });
+});

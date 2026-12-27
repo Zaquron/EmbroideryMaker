@@ -92,6 +92,8 @@ export interface Cmd {
   thread: number;
   /** Id of the object that produced it (-1 for housekeeping moves). */
   obj: number;
+  /** A needle drop on the same spot that is part of an imported design: it must be written even though it has no length. */
+  keep?: boolean;
 }
 
 export interface Thread {

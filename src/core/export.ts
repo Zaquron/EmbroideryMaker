@@ -32,6 +32,7 @@ export function writeExp(res: StitchResult): Uint8Array {
     const ty = Math.round((EXP_Y_UP ? -c.y : c.y) * 10);
     if (c.kind === 'color') out.push(0x80, 0x01, 0x00, 0x00);
     else if (c.kind === 'jump') step(tx, ty, (dx, dy) => out.push(0x80, 0x04, dx & 0xff, dy & 0xff));
+    else if (c.keep && tx === x && ty === y) out.push(0, 0);
     else step(tx, ty, (dx, dy) => out.push(dx & 0xff, dy & 0xff));
   }
   step(0, 0, (dx, dy) => out.push(0x80, 0x04, dx & 0xff, dy & 0xff)); // return to the hoop centre

@@ -106,7 +106,7 @@ export function footprint(o: EmbObject, scale: number): Set<number> {
     // outlines too (thin shapes and pull compensation)
     for (const p of o.paths) for (const q of p.pts) mark(q.x, q.y, cs * 0.5);
   } else {
-    const r = (o.type === 'satin' ? o.params.satinWidth / 2 : 0.3) / scale;
+    const r = (o.type === 'satin' ? Math.max(o.params.satinWidth, o.params.satinWidthEnd ?? 0) / 2 + o.params.pullComp : 0.3) / scale;
     for (const p of o.paths) {
       const n = p.pts.length;
       for (let k = 0; k < n - (p.closed ? 0 : 1); k++) {
@@ -251,21 +251,48 @@ export function toSource(design: Design, x: number, y: number): { x: number; y: 
   return { x: (x - design.offset.x) / design.scale, y: (y - design.offset.y) / design.scale };
 }
 
+/** Paths of a fill grouped so that every hole (and island inside it) stays with its outer contour. */
+function contourGroups(paths: Path[]): Path[][] {
+  const area = (p: Path): number => {
+    let a = 0;
+    for (let i = 0; i < p.pts.length; i++) {
+      const u = p.pts[i];
+      const v = p.pts[(i + 1) % p.pts.length];
+      a += u.x * v.y - v.x * u.y;
+    }
+    return Math.abs(a / 2);
+  };
+  const inside = (p: Path, q: Path): boolean =>
+    p.pts.filter((pt) => pointInRings(pt, [q.pts], 'evenodd')).length > p.pts.length / 2;
+  const bySize = paths.map((p) => ({ p, a: area(p) })).sort((x, y) => y.a - x.a);
+  const groups: Path[][] = [];
+  for (const { p } of bySize) {
+    const home = groups.find((g) => inside(p, g[0]));
+    if (home) home.push(p);
+    else groups.push([p]);
+  }
+  // keep the original stitching order of the shapes
+  return groups.sort((g, h) => Math.min(...g.map((p) => paths.indexOf(p))) - Math.min(...h.map((p) => paths.indexOf(p))));
+}
+
 /**
- * Split an object with several separate paths (imported stitch sequences, traced pieces) into one object per path,
- * so the pieces can be moved, recoloured or deleted on their own. Returns the new objects (the original is removed).
+ * Split an object with several separate pieces (imported stitch sequences, traced pieces, letters) into one object
+ * per piece, so they can be moved, recoloured or deleted on their own. Returns the new objects (the original is
+ * removed), or nothing when the object is a single piece.
  */
 export function breakApart(design: Design, id: number): EmbObject[] {
   const i = design.objects.findIndex((q) => q.id === id);
   if (i < 0) return [];
   const o = design.objects[i];
-  if (o.paths.length < 2) return [];
+  const groups = o.type === 'fill' ? contourGroups(o.paths) : o.paths.map((p) => [p]);
+  if (groups.length < 2) return [];
   let next = nextId(design);
-  const parts = o.paths.map((p, k) => {
-    const c = clone(o);
+  const base = o.params.exact ? o.name.replace(/\s*\([^()]*\)$/, '') : o.name;
+  const parts = groups.map((g, k) => {
+    const c = clone({ ...o, paths: g });
     c.id = next++;
-    c.name = `${o.name} ${k + 1}`;
-    c.paths = [{ closed: p.closed, pts: p.pts.map((q) => ({ x: q.x, y: q.y })) }];
+    c.name = `${base} ${k + 1}`;
+    delete c.text; // a piece of a text can no longer be edited as text
     return c;
   });
   design.objects.splice(i, 1, ...parts);

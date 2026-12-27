@@ -33,6 +33,8 @@ export const state = {
   /** Fabric colour of the preview (not part of the machine files). */
   fabric: '#fdfdfb',
   messages: [] as string[],
+  /** Edited since the design was opened or saved as a project. */
+  dirty: false,
 };
 
 const subs = new Set<(k: ChangeKind) => void>();
@@ -79,6 +81,8 @@ export function loadDesign(objects: EmbObject[], scale: number, w: number, h: nu
   state.name = name;
   state.messages = messages;
   state.playing = false;
+  state.selectAll = false;
+  state.dirty = false;
   emit('structure');
   recomputeNow();
 }
@@ -112,6 +116,7 @@ const snap = (): Snap => ({ design: clone(state.design), baseW: state.baseW, bas
 
 /** Remember the current state so the next change can be undone. Calls with the same tag within 1.5 s count as one step. */
 export function checkpoint(tag = ''): void {
+  state.dirty = true;
   const now = Date.now();
   if (tag && tag === lastTag && now - lastTagAt < 1500) {
     lastTagAt = now;
@@ -175,7 +180,15 @@ export function serializeProject(): string {
   return JSON.stringify({ format: 'bernette-embroidery-maker', version: 1, name: state.name, hoop: { ...HOOP }, fabric: state.fabric, fonts, design: state.design });
 }
 
-export function loadProject(text: string): void {
+export interface ProjectFile {
+  design: Design;
+  name: string;
+  hoop?: { width: number; height: number };
+  fabric?: string;
+}
+
+/** Check a project file and register the fonts it carries, without touching the current design. */
+export function readProject(text: string): ProjectFile {
   const j = JSON.parse(text);
   if (j?.format !== 'bernette-embroidery-maker' || !j.design?.objects) throw new Error(t('This is not an Embroidery Maker project file.'));
   for (const f of Object.values((j.fonts ?? {}) as Record<string, { name: string; data: string }>)) {
@@ -189,11 +202,18 @@ export function loadProject(text: string): void {
       /* a damaged font in the file: the text keeps its outlines anyway */
     }
   }
+  return { design: j.design as Design, name: String(j.name ?? 'DESIGN1'), hoop: j.hoop, fabric: j.fabric };
+}
+
+export function loadProject(text: string): void {
+  const j = readProject(text);
   clearHistory();
   const hp = HOOPS.find((h) => h.width === j.hoop?.width && h.height === j.hoop?.height);
   if (hp) setHoop(hp.width, hp.height);
-  state.design = j.design as Design;
-  state.name = String(j.name ?? 'DESIGN1');
+  state.design = j.design;
+  state.name = j.name;
+  state.selectAll = false;
+  state.dirty = false;
   if (typeof j.fabric === 'string' && /^#[0-9a-f]{6}$/i.test(j.fabric)) {
     state.fabric = j.fabric;
     const fi = document.getElementById('fabric') as HTMLInputElement | null;

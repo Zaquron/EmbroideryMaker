@@ -1,7 +1,7 @@
 import { machineFiles, makeZip, sanitizeName } from '../core/export';
 import { bbox } from '../core/geometry';
 import {
-  countColorChanges, duplicateObject, breakApart, mergeColorOrder, mergeSimilarColors, mirror, nextId, objectBoxMm,
+  clone, countColorChanges, duplicateObject, breakApart, mergeColorOrder, mergeSimilarColors, mirror, nextId, objectBoxMm,
   recentreSource, rotateObjects, setObjectBox, toSource, translateObjects,
 } from '../core/ops';
 import { ellipsePath, polygonPath, rectPath } from '../core/shapes';
@@ -18,7 +18,7 @@ import { addUserFont, FONT_LIST, getFont, hasBold, removeUserFont, userFontList 
 import { forgetFont, persistFont } from '../text/userfonts';
 import {
   canRedo, canUndo, checkpoint, clearHistory, emit, loadDesign, loadProject, recomputeNow, redo, refreshBase,
-  serializeProject, state, undo,
+  serializeProject, state, undo, readProject,
 } from '../state';
 import { closeDialog, showDialog, showInfo } from './dialog';
 import { t } from '../i18n';
@@ -57,6 +57,7 @@ export function newDesign(): void {
   state.name = 'DESIGN1';
   state.messages = [];
   state.playing = false;
+  state.dirty = false;
   emit('structure');
   recomputeNow();
   emit('fitview');
@@ -104,10 +105,12 @@ export function insertSvgText(text: string): void {
 }
 
 /** Open the "Trace image" dialog for a picture file (PNG, JPG, WEBP, GIF, BMP). */
-export function openImageFile(f: File, forceInsert = false): void {
-  void openTraceDialog(f, hasObjects(), ({ result, replace }) => {
-    if (replace && !forceInsert) loadImportResult(result, f.name);
+export function openImageFile(f: File, insert = false): void {
+  // "Insert" already says where the picture goes, so the dialog does not offer to replace the design
+  void openTraceDialog(f, !insert && hasObjects(), ({ result, replace }) => {
+    if (replace && !insert) loadImportResult(result, f.name);
     else insertImportResult(result);
+    state.dirty = true; // a traced picture exists only here until it is saved as a project
   });
 }
 export const isImageFile = (f: File): boolean => /^image\/(?!svg)/.test(f.type) || /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name);
@@ -128,12 +131,26 @@ const ext = (f: File): string => (/\.([^.]+)$/.exec(f.name)?.[1] ?? '').toLowerC
 
 function stitchResult(dec: DecodedStitches): ImportResult {
   const r = stitchesToObjects(dec);
-  const fit = Math.min(1, (HOOP.width - 1) / Math.max(r.width, 0.1), (HOOP.height - 1) / Math.max(r.height, 0.1));
+  if (!r.objects.length) throw new Error(t('No stitches were found in this file.'));
   const warnings = [
     t('{0}: {1} stitches, {2} colours. Stitch files keep every needle drop, so shapes cannot be re-edited (move, scale, recolour, delete and break apart work).', dec.format, r.stitches, r.colorBlocks),
   ];
-  if (fit < 1) warnings.push(t('The design is larger than the hoop and was scaled down.'));
-  return { objects: r.objects, width: r.width, height: r.height, scale: fit, warnings };
+  // never resize machine stitches on our own: shrinking packs them closer, which can jam thread or break needles
+  if (r.width > HOOP.width || r.height > HOOP.height) {
+    warnings.push(t('The design is {0} × {1} mm and does not fit this hoop. It was not resized. Try rotating it or a larger hoop; shrinking stitches makes them denser.', r.width.toFixed(0), r.height.toFixed(0)));
+  }
+  return { objects: r.objects, width: r.width, height: r.height, scale: 1, warnings };
+}
+
+/** A saved project as something that can be added to the current design (positions relative to the hoop centre, mm). */
+function projectResult(text: string): ImportResult {
+  const { design } = readProject(text);
+  const objects = clone(design.objects);
+  for (const o of objects) for (const p of o.paths) for (const q of p.pts) {
+    q.x = q.x * design.scale + design.offset.x;
+    q.y = q.y * design.scale + design.offset.y;
+  }
+  return { objects, width: 0, height: 0, scale: 1, warnings: [] };
 }
 
 function aiErrorMessage(e: unknown): string {
@@ -164,7 +181,11 @@ async function readAny(f: File): Promise<ImportResult | null> {
 /** The one entry point for every supported file type: File → Open, the toolbar, Ctrl+O and drag & drop. */
 export async function openFile(f: File, insert = false): Promise<void> {
   try {
-    if (ext(f) === 'embproj' || ext(f) === 'json') {
+    const project = ext(f) === 'embproj' || ext(f) === 'json';
+    if (project && insert && hasObjects()) return insertImportResult(projectResult(await f.text()));
+    // pictures ask "add or replace" in their own dialog
+    if (!insert && !isImageFile(f) && state.dirty && hasObjects() && !confirm(t('Open another file? Unsaved changes are lost.'))) return;
+    if (project) {
       loadProject(await f.text());
       emit('fitview');
       return;
@@ -197,6 +218,7 @@ function download(name: string, data: BlobPart, type: string): void {
 export function saveProject(): void {
   if (!hasObjects()) return alert(t('There is nothing to save yet.'));
   download(`${sanitizeName(state.name)}.embproj`, serializeProject(), 'application/json');
+  state.dirty = false;
   flash(t('Project saved (editable file, not for the machine).'));
 }
 
@@ -290,7 +312,8 @@ export function breakApartSelected(): void {
   if (!o || o.paths.length < 2) return;
   checkpoint();
   const parts = breakApart(state.design, o.id);
-  if (parts.length) state.selectedId = parts[0].id;
+  if (!parts.length) return flash(t('This object is a single piece.'));
+  state.selectedId = parts[0].id;
   commit();
   flash(t('Split into {0} separate pieces.', parts.length));
 }
@@ -345,7 +368,7 @@ export function rotateDialog(): void {
 
 export function setSelectedType(t: StitchType): void {
   const o = selObj();
-  if (!o) return;
+  if (!o || o.params.exact) return;
   checkpoint();
   const keep = o.params.satinWidth;
   const rule = o.params.fillRule;
@@ -678,7 +701,7 @@ export function showGuide(): void {
 
 export function showShortcuts(): void {
   const rows: [string, string][] = [
-    ['Ctrl+O', 'Open SVG'], ['Ctrl+S', 'Save project'], ['Ctrl+E', 'Save to USB'], ['Ctrl+Z / Ctrl+Y', 'Undo / redo'],
+    ['Ctrl+O', 'Open…'], ['Ctrl+S', 'Save project'], ['Ctrl+E', 'Save to USB'], ['Ctrl+Z / Ctrl+Y', 'Undo / redo'],
     ['Ctrl+D', 'Duplicate'], ['Ctrl+A', 'Select all'], ['Delete', 'Delete object'], ['Arrows', 'Move (Shift = 5 mm)'],
     ['V R E P L T', 'Select, rectangle, ellipse, polygon, line, text tool'], ['F', 'Fit hoop in view'], ['Space', 'Play / pause preview'],
   ];

@@ -152,23 +152,30 @@ export function initPanels(): void {
         if (!sameColor) box.append(colorRow('Outline colour', o.params.outlineColor!, (v) => set({ outlineColor: v })));
       }
     } else if (o.type === 'satin') {
+      // a closed column has no ends, so it keeps one width
+      const open = o.paths.some((p) => !p.closed);
+      const tapered = open && (!!o.params.satinPointed || o.params.satinWidthEnd !== undefined);
+      box.append(numRow(tapered && !o.params.satinPointed ? 'Width at start (mm)' : 'Width (mm)', o.params.satinWidth, 0.1, 0.8, 7, (v) => set({ satinWidth: v })));
+      if (open) {
+        box.append(
+          checkRow('Pointed at both ends', !!o.params.satinPointed, (v) => {
+            set({ satinPointed: v });
+            renderProps();
+          }),
+        );
+        if (!o.params.satinPointed) {
+          box.append(
+            checkRow('Different width at the end', o.params.satinWidthEnd !== undefined, (v) => {
+              set({ satinWidthEnd: v ? o.params.satinWidth : undefined });
+              renderProps();
+            }),
+          );
+          if (o.params.satinWidthEnd !== undefined) box.append(numRow('Width at end (mm)', o.params.satinWidthEnd, 0.1, 0.8, 7, (v) => set({ satinWidthEnd: v })));
+        }
+      }
       box.append(
-        numRow(o.params.satinPointed || o.params.satinWidthEnd !== undefined ? 'Width at start (mm)' : 'Width (mm)', o.params.satinWidth, 0.1, 0.8, 7, (v) => set({ satinWidth: v })),
-        checkRow('Pointed at both ends', !!o.params.satinPointed, (v) => {
-          set({ satinPointed: v });
-          renderProps();
-        }),
         numRow('Stitch spacing (mm)', o.params.density, 0.05, 0.2, 1.5, (v) => set({ density: v })),
         numRow('Pull compensation (mm)', o.params.pullComp, 0.05, 0, 1, (v) => set({ pullComp: v })),
-        ...(o.params.satinPointed
-          ? []
-          : [
-              checkRow('Different width at the end', o.params.satinWidthEnd !== undefined, (v) => {
-                set({ satinWidthEnd: v ? o.params.satinWidth : undefined });
-                renderProps();
-              }),
-              ...(o.params.satinWidthEnd !== undefined ? [numRow('Width at end (mm)', o.params.satinWidthEnd, 0.1, 0.8, 7, (v) => set({ satinWidthEnd: v }))] : []),
-            ]),
         checkRow('Underlay (centre run)', o.params.underlay, (v) => set({ underlay: v })),
       );
     } else {

@@ -1,0 +1,35 @@
+%PDF-1.5
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 110 60] /Contents 4 0 R /Resources << /ColorSpace << /S [/Separation /Spot /DeviceRGB 5 0 R] >> >> >>
+endobj
+4 0 obj
+<< /Length 54 >>
+stream
+/S cs 1 scn 10 10 40 40 re f 0.25 scn 60 10 40 40 re f
+endstream
+endobj
+5 0 obj
+<< /FunctionType 4 /Domain [0 1] /Range [0 1 0 1 0 1] /Length 101 >>
+stream
+{ dup 0.5 gt { pop 0.9 0.2 0.1 } { pop 0.1 0.3 0.8 } ifelse 3 2 roll 3 1 roll 3 -1 roll 0 index pop }
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000276 00000 n 
+0000000380 00000 n 
+trailer
+<< /Root 1 0 R /Size 6 >>
+startxref
+583
+%%EOF

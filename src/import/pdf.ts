@@ -266,9 +266,11 @@ export class PdfDoc {
 
   private async scan(bytes: Uint8Array): Promise<void> {
     const text = latin1(bytes);
-    if (/\/Encrypt\s/.test(text.slice(-4096)) || /\/Encrypt\s*\d+\s+\d+\s+R/.test(text.slice(-4096))) throw new Error('encrypted');
+    // the trailer (or cross-reference stream dictionary) of a protected file points to its encryption dictionary
+    if (/\/Encrypt\s*\d+\s+\d+\s+R/.test(text)) throw new Error('encrypted');
+    const at = new Map<number, number>(); // where in the file each object was last defined
     const re = /(\d+)\s+(\d+)\s+obj\b/g;
-    const pending: { num: number; s: Stream }[] = [];
+    const pending: { num: number; s: Stream; pos: number }[] = [];
     let m: RegExpExecArray | null;
     while ((m = re.exec(text))) {
       const num = parseInt(m[1], 10);
@@ -297,14 +299,15 @@ export class PdfDoc {
           }
           const st = new Stream(v as Dict, bytes.subarray(p, end));
           val = st;
-          pending.push({ num, s: st });
+          pending.push({ num, s: st, pos: m.index });
           re.lastIndex = end;
         } else lx.pos = save;
       }
       this.objects.set(num, val);
+      at.set(num, m.index);
     }
     // objects packed inside object streams
-    for (const { s } of pending) {
+    for (const { s, pos } of pending) {
       const type = s.dict.Type;
       if (!(type instanceof Name) || type.name !== 'ObjStm') continue;
       const data = await this.streamData(s);
@@ -318,11 +321,12 @@ export class PdfDoc {
         if (a.t === 'num' && b.t === 'num') entries.push([a.v, b.v]);
       }
       for (const [on, off] of entries) {
-        if (this.objects.has(on) && !(this.objects.get(on) instanceof Stream && false)) {
-          // a top-level definition exists; objects in streams are never streams themselves, keep the later one
-        }
+        if ((at.get(on) ?? -1) > pos) continue; // redefined later in the file
         const v = new Lexer(data, first + off).value(true);
-        if (v !== undefined && !this.objects.has(on)) this.objects.set(on, v);
+        if (v !== undefined) {
+          this.objects.set(on, v);
+          at.set(on, pos);
+        }
       }
     }
   }

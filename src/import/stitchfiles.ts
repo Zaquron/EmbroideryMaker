@@ -1,9 +1,10 @@
 import { defaultParams } from '../core/types';
 import type { EmbObject, Path, Pt } from '../core/types';
+import { t } from '../i18n';
 
 /** One decoded machine command, absolute position in 0.1 mm (file orientation: +y = up). */
 export interface StitchEvent {
-  kind: 'stitch' | 'jump' | 'color' | 'end';
+  kind: 'stitch' | 'jump' | 'trim' | 'color' | 'end';
   x: number;
   y: number;
 }
@@ -17,7 +18,7 @@ export interface DecodedStitches {
 
 /** Tajima .DST: 512 byte header, then 3 byte records with balanced-ternary x / y deltas (0.1 mm). */
 export function readDst(bytes: Uint8Array): DecodedStitches {
-  if (bytes.length < 512 + 3) throw new Error('This is not a valid DST file (too short).');
+  if (bytes.length < 512 + 3) throw new Error(t('This is not a valid DST file (too short).'));
   const events: StitchEvent[] = [];
   let x = 0;
   let y = 0;
@@ -62,7 +63,10 @@ export function readDst(bytes: Uint8Array): DecodedStitches {
   return { format: 'DST', events, label };
 }
 
-/** .EXP (Melco / bernette): no header; stitch = dx dy (signed bytes), control = 0x80 code dx dy. */
+/**
+ * .EXP (Melco / bernette): no header; stitch = dx dy (signed bytes), control = 0x80 code a b.
+ * Codes: 01 colour change, 04 jump, 80 trim (a b are not a movement, usually 07 00), 02 stitch.
+ */
 export function readExp(bytes: Uint8Array): DecodedStitches {
   const events: StitchEvent[] = [];
   const s8 = (v: number): number => (v > 127 ? v - 256 : v);
@@ -76,16 +80,22 @@ export function readExp(bytes: Uint8Array): DecodedStitches {
       const dx = i + 3 < bytes.length ? s8(bytes[i + 2]) : 0;
       const dy = i + 3 < bytes.length ? s8(bytes[i + 3]) : 0;
       i += 4;
-      if (code === 0x01 || code === 0x02) {
+      if (code === 0x01) {
         // colour change / stop; some writers put a small move in the two extra bytes
         x += dx;
         y += dy;
         events.push({ kind: 'color', x, y });
+      } else if (code === 0x80) {
+        events.push({ kind: 'trim', x, y });
+      } else if (code === 0x02) {
+        x += dx;
+        y += dy;
+        events.push({ kind: 'stitch', x, y });
       } else if (code === 0x10) {
         events.push({ kind: 'end', x, y });
         break;
       } else {
-        // 0x04 jump, 0x80 trim, anything else: just move
+        // 0x04 jump (and anything unknown): move without a needle drop
         x += dx;
         y += dy;
         events.push({ kind: 'jump', x, y });
@@ -139,6 +149,8 @@ export function stitchesToObjects(dec: DecodedStitches): StitchImport {
     } else if (e.kind === 'jump') {
       flush();
       jumps++;
+    } else if (e.kind === 'trim') {
+      flush();
     } else if (e.kind === 'color') {
       flush();
       if (blocks[blocks.length - 1].length) blocks.push([]);
@@ -166,7 +178,7 @@ export function stitchesToObjects(dec: DecodedStitches): StitchImport {
     const n = b.reduce((a, s) => a + s.length - 1, 0);
     const params = defaultParams('run');
     params.exact = true;
-    return { id: i + 1, name: `${dec.format} colour ${i + 1} (${n} stitches)`, color: BLOCK_COLORS[i % BLOCK_COLORS.length], type: 'run', paths, params, enabled: true };
+    return { id: i + 1, name: t('{0} colour {1} ({2} stitches)', dec.format, i + 1, n), color: BLOCK_COLORS[i % BLOCK_COLORS.length], type: 'run', paths, params, enabled: true };
   });
   return { objects, width: x1 - x0, height: y1 - y0, stitches, jumps, colorBlocks: used.length };
 }
